@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Windows Phone 8 Metro 风格：黑色背景 + 2 列彩色磁贴（提高屏幕利用率） -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#FF000000">
+
+    <!-- WP8 标题栏 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="22dp"
+        android:paddingRight="22dp"
+        android:paddingTop="18dp"
+        android:paddingBottom="6dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="AGENT 屏保"
+            android:textSize="30sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFFFF"/>
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textSize="14sp"
+            android:lineSpacingMultiplier="1.2"
+            android:textColor="#FF9A9A9A"/>
+    </LinearLayout>
+
+    <!-- WP8 磁贴网格（2 列，DPAD 十字导航） -->
+    <com.agent.screensaver.TileGridView
+        android:id="@+id/tileGrid"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:numColumns="2"
+        android:stretchMode="columnWidth"
+        android:horizontalSpacing="12dp"
+        android:verticalSpacing="12dp"
+        android:paddingLeft="18dp"
+        android:paddingRight="18dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:scrollbars="none"
+        android:listSelector="@android:color/transparent"
+        android:clipChildren="false"
+        android:clipToPadding="false"/>
+
+    <!-- 底部提示（curl 方法 + 发现端口）：单行小字横向滚动（marquee），普通用户不占空间 -->
+    <TextView
+        android:id="@+id/hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="8dp"
+        android:textSize="11sp"
+        android:singleLine="true"
+        android:ellipsize="marquee"
+        android:marqueeRepeatLimit="marquee_forever"
+        android:scrollHorizontally="true"
+        android:textColor="#FF6F6F6F"
+        android:background="#FF121212"/>
+</LinearLayout>

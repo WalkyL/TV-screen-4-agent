@@ -1,0 +1,10 @@
+# 构建产物
+build-out/
+*.apk
+
+# 调试截图
+*.png
+
+# 临时
+*.class
+*.dex
