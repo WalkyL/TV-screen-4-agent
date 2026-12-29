@@ -221,11 +221,17 @@ public class DreamSaver extends DreamService {
                 // 屏保未在运行：启动 dream（消息可见）
                 IBinder b = (IBinder) Class.forName("android.os.ServiceManager")
                         .getMethod("getService", String.class).invoke(null, "dreams");
-                Object dm = Class.forName("android.service.dreams.IDreamManager")
+                Object dm = Class.forName("android.service.dreams.IDreamManager$Stub")
                         .getMethod("asInterface", IBinder.class).invoke(null, b);
                 if (dm != null) {
-                    Class.forName("android.service.dreams.IDreamManager")
-                            .getMethod("startDream", boolean.class).invoke(dm, false);
+                    Class<?> idm = Class.forName("android.service.dreams.IDreamManager");
+                    try {
+                        // Android 4.3（本机）：IDreamManager.dream() —— 无参
+                        idm.getMethod("dream").invoke(dm);
+                    } catch (NoSuchMethodException ignore) {
+                        // 其他版本 fallback
+                        idm.getMethod("startDream", boolean.class).invoke(dm, false);
+                    }
                 }
             } catch (Throwable t) {
                 Log.e(TAG, "startDream", t);

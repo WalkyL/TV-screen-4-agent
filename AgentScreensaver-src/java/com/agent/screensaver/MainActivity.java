@@ -2,6 +2,7 @@ package com.agent.screensaver;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
@@ -12,8 +13,11 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.InputType;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -180,23 +184,82 @@ public class MainActivity extends Activity {
         Toast("⏳ 正在启动屏保…");
         new Thread(new Runnable() {
             @Override public void run() {
+                boolean ok = false;
+                // 无 root：反射直连 IDreamManager（Binder 调用，普通应用即可触发）
                 try {
-                    // 立即启动屏保：确保屏幕亮 → dream(3) 立即进入（不等超时）→ 回退 nap(1)。
-                    // 注意：不要用 dreams 2（awake）——它把电视唤醒，随后 nap 会睡眠而非进屏保。
-                    runSu("svc power stayon true");  Thread.sleep(1000);
-                    runSu("svc power stayon false"); Thread.sleep(500);
-                    runSu("service call dreams 3");  Thread.sleep(600);
-                    runSu("service call dreams 1");
-                    main.post(new Runnable() {
-                        @Override public void run() { Toast("✅ 已触发屏保（稍候应进入）"); }
-                    });
-                } catch (final Exception e) {
-                    main.post(new Runnable() {
-                        @Override public void run() {
-                            Toast("⚠️ 无法直接启动屏保（root 不可用）\n请等待熄屏自动进入，或按遥控器唤醒键");
+                    IBinder b = (IBinder) Class.forName("android.os.ServiceManager")
+                            .getMethod("getService", String.class).invoke(null, "dreams");
+                    // asInterface 在 IDreamManager.Stub 上（不在接口上）
+                    Object dm = Class.forName("android.service.dreams.IDreamManager$Stub")
+                            .getMethod("asInterface", IBinder.class).invoke(null, b);
+                    if (dm != null) {
+                        Class<?> idm = Class.forName("android.service.dreams.IDreamManager");
+                        Throwable lastErr = null;
+                        // Android 4.3（本机）：testDream(ComponentName) —— 调试强制启动，不检查 WRITE_DREAM_STATE
+                        try {
+                            idm.getMethod("testDream", ComponentName.class).invoke(dm,
+                                    new ComponentName(getPackageName(), "com.agent.screensaver.DreamSaver"));
+                            ok = true;
+                        } catch (Throwable t) {
+                            lastErr = t;
+                            Log.w("MainActivity", "testDream failed", t);
                         }
-                    });
+                        // Android 4.3：dream() 无参（需 WRITE_DREAM_STATE，通常被拒）
+                        if (!ok) {
+                            try {
+                                idm.getMethod("dream").invoke(dm);
+                                ok = true;
+                            } catch (Throwable t) {
+                                lastErr = t;
+                                Log.w("MainActivity", "dream() failed", t);
+                            }
+                        }
+                        // Android 5.x：startDream(boolean)
+                        if (!ok) {
+                            try {
+                                idm.getMethod("startDream", boolean.class).invoke(dm, false);
+                                ok = true;
+                            } catch (Throwable t) { lastErr = t; }
+                        }
+                        // Android 6.0+：dream(boolean)
+                        if (!ok) {
+                            try {
+                                idm.getMethod("dream", boolean.class).invoke(dm, false);
+                                ok = true;
+                            } catch (Throwable t) { lastErr = t; }
+                        }
+                        // 兜底 nap(long)
+                        if (!ok) {
+                            try {
+                                idm.getMethod("nap", long.class).invoke(dm, SystemClock.uptimeMillis());
+                                ok = true;
+                            } catch (Throwable t) { lastErr = t; }
+                        }
+                        if (!ok && lastErr != null) throw lastErr;
+                        if (ok) Log.i("MainActivity", "startDream via reflection OK");
+                    }
+                } catch (Throwable t) {
+                    Log.e("MainActivity", "startDream reflection failed -> su fallback", t);
                 }
+                if (!ok) {
+                    // root 兜底：反射被拒（本机 WRITE_DREAM_STATE signature 权限）时用 su 强制进 dream
+                    try {
+                        runSu("svc power stayon true");  Thread.sleep(1000);
+                        runSu("svc power stayon false"); Thread.sleep(500);
+                        runSu("service call dreams 3");  Thread.sleep(600);
+                        runSu("service call dreams 1");
+                        ok = true;
+                    } catch (final Exception e) {
+                        Log.e("MainActivity", "su fallback failed", e);
+                    }
+                }
+                final boolean fok = ok;
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        if (fok) Toast("✅ 已触发屏保（稍候应进入）");
+                        else Toast("⚠️ 无法强制启动屏保\n请等待熄屏自动进入，或按遥控器唤醒键");
+                    }
+                });
             }
         }).start();
     }
