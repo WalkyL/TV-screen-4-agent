@@ -38,11 +38,11 @@ public class MsgStore {
 
     /** 一条队列消息 */
     public static class Msg {
-        public final String title, text, image, color;
+        public final String title, text, image, color, code;
         public final long ts, dur;
-        public Msg(String title, String text, String image, String color, long ts, long dur) {
+        public Msg(String title, String text, String image, String color, long ts, long dur, String code) {
             this.title = title; this.text = text; this.image = image;
-            this.color = color; this.ts = ts; this.dur = dur;
+            this.color = color; this.ts = ts; this.dur = dur; this.code = code;
         }
     }
 
@@ -58,20 +58,23 @@ public class MsgStore {
         String text = o.optString("text", "");
         String image = o.optString("image", "");
         String color = o.optString("color", "");
+        String code = o.optString("code", "");
         long ts = o.optLong("ts", 0);
         long dur = o.optLong("dur", 0);
-        return new Msg(title, text, image, color, ts, dur);
+        return new Msg(title, text, image, color, ts, dur, code);
     }
 
-    /** 追加一条消息到队列（durMs<=0 用屏保默认轮播时长；color 为空则用默认白色） */
-    public static synchronized void push(Context c, String title, String text, String imageB64, String color, long durMs) {
+    /** 追加一条消息到队列（durMs<=0 用屏保默认轮播时长；color 为空则用默认白色）；返回本条 4 位代码 */
+    public static synchronized String push(Context c, String title, String text, String imageB64, String color, long durMs) {
         JSONArray q = queue(c);
         JSONObject m = new JSONObject();
         try {
+            String code = nextCode(c, q);
             m.put("title", title == null ? "通知" : title);
             m.put("text", text == null ? "" : text);
             m.put("image", imageB64 == null ? "" : imageB64);
             m.put("color", color == null ? "" : color);
+            m.put("code", code);
             m.put("ts", System.currentTimeMillis());
             if (durMs > 0) m.put("dur", durMs);
             q.put(m);
@@ -79,7 +82,24 @@ public class MsgStore {
             q = trimTo(c, getMax(c), q);
             pref(c).edit().putString(K_QUEUE, q.toString()).apply();
             notifyChanged();
-        } catch (Exception ignored) {}
+            return code;
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    /** 生成 4 位代码（1000–9999，取当前队列中未占用的最小编号，循环回绕） */
+    private static String nextCode(Context c, JSONArray q) {
+        for (int n = 0; n < 9000; n++) {
+            String code = Integer.toString(1000 + ((int)(System.currentTimeMillis() / 1000L) + n) % 9000);
+            boolean used = false;
+            for (int i = 0; i < q.length(); i++) {
+                JSONObject o = q.optJSONObject(i);
+                if (o != null && code.equals(o.optString("code", ""))) { used = true; break; }
+            }
+            if (!used) return code;
+        }
+        return Integer.toString(1000 + (int)(System.currentTimeMillis() / 1000L) % 9000);
     }
 
     /** 当前消息上限（默认 30，可经 /limit 设置） */
@@ -114,6 +134,53 @@ public class MsgStore {
                 .remove(K_TITLE).remove(K_TEXT).remove(K_IMAGE).remove(K_TS)
                 .apply();
         notifyChanged();
+    }
+
+    /** 按 4 位代码删除单条消息；返回是否删除成功 */
+    public static synchronized boolean removeByCode(Context c, String code) {
+        if (code == null || code.length() == 0) return false;
+        JSONArray q = queue(c);
+        JSONArray n = new JSONArray();
+        boolean removed = false;
+        for (int i = 0; i < q.length(); i++) {
+            JSONObject o = q.optJSONObject(i);
+            if (o != null && code.equals(o.optString("code", ""))) { removed = true; continue; }
+            n.put(o);
+        }
+        if (removed) {
+            pref(c).edit().putString(K_QUEUE, n.toString()).apply();
+            notifyChanged();
+        }
+        return removed;
+    }
+
+    /** 全部消息的 4 位代码（按入队顺序；旧消息无代码则为空串） */
+    public static synchronized String[] codes(Context c) {
+        JSONArray q = queue(c);
+        String[] out = new String[q.length()];
+        for (int i = 0; i < q.length(); i++) {
+            JSONObject o = q.optJSONObject(i);
+            out[i] = o != null ? o.optString("code", "") : "";
+        }
+        return out;
+    }
+
+    /** 给无 code 的旧消息补 4 位代码（升级迁移）；返回是否有改动 */
+    public static synchronized boolean migrate(Context c) {
+        JSONArray q = queue(c);
+        boolean changed = false;
+        for (int i = 0; i < q.length(); i++) {
+            JSONObject o = q.optJSONObject(i);
+            if (o != null && o.optString("code", "").length() == 0) {
+                String code = nextCode(c, q);
+                try { o.put("code", code); changed = true; } catch (Exception ignored) {}
+            }
+        }
+        if (changed) {
+            pref(c).edit().putString(K_QUEUE, q.toString()).apply();
+            notifyChanged();
+        }
+        return changed;
     }
 
     /** 全部消息（按入队顺序） */

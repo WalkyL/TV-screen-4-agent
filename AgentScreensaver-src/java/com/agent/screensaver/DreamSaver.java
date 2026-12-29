@@ -51,6 +51,7 @@ public class DreamSaver extends DreamService {
     private static final long AUTO_MANUAL_PAUSE = 12000L;// 用户手动滚动后暂停 ms
     private final Handler sh = new Handler(Looper.getMainLooper());
     private volatile boolean autoScrolling = false;
+    private int selectedIndex = -1;   // 遥控器当前选中的消息索引（不依赖焦点，OK 删除用）
 
     /** 滚动 tick 间隔：由 Settings 滚动速度（px/s）换算（step=2 → interval=2000/speed） */
     private long scrollInterval() {
@@ -120,24 +121,27 @@ public class DreamSaver extends DreamService {
         // IR 唤醒 + 上下滚动 + HOME/返回退出
         final View.OnKeyListener keyL = new View.OnKeyListener() {
             @Override public boolean onKey(View v, int keyCode, KeyEvent event) {
+                // 无条件记录每一个按键（含 UP），诊断遥控器真实键码
+                Log.i(TAG, "key=" + keyCode + " act=" + event.getAction()
+                        + " selected=" + selectedIndex + " count=" + (list != null ? list.getChildCount() : -1));
                 if (event.getAction() == KeyEvent.ACTION_DOWN) {
                     // HOME/BACK 放行：让系统退出屏保回桌面（否则被下面消费，用户会被困在屏保）
                     if (keyCode == KeyEvent.KEYCODE_HOME || keyCode == KeyEvent.KEYCODE_BACK) {
                         Log.i(TAG, "key " + keyCode + " -> 放行退出屏保");
                         return false;
                     }
-                    // 上下键始终滚动消息列表（手动滚动时暂停自动滚动一段时间）
-                    if (keyCode == KeyEvent.KEYCODE_DPAD_UP && scroll != null) {
-                        scroll.scrollBy(0, -260);
-                        pauseAutoScrollFor(AUTO_MANUAL_PAUSE);
-                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && scroll != null) {
-                        scroll.scrollBy(0, 260);
-                        pauseAutoScrollFor(AUTO_MANUAL_PAUSE);
+                    // 遥控器删除：UP/DOWN 选中消息（高亮），OK/ENTER/删除键删除选中
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_UP) { moveFocus(-1); return true; }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) { moveFocus(1); return true; }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                            || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || keyCode == KeyEvent.KEYCODE_DEL
+                            || keyCode == KeyEvent.KEYCODE_FORWARD_DEL) {
+                        deleteSelected(); return true;
                     }
                     // 唤醒：设置了唤醒键则仅该键唤醒（供 IR 发送器使用），否则任意键唤醒
                     int wk = WakeKey.get(DreamSaver.this);
                     if (wk != 0 && keyCode != wk) {
-                        Log.i(TAG, "key " + keyCode + " != wakeKey " + wk + " -> 仅滚动不唤醒");
+                        Log.i(TAG, "key " + keyCode + " != wakeKey " + wk + " -> 仅导航不唤醒");
                         return true;   // 消费（不唤醒）
                     }
                     onIrKey(keyCode);
@@ -146,11 +150,11 @@ public class DreamSaver extends DreamService {
                 return true;
             }
         };
-        View root = findViewById(R.id.root);
+        KeyRoot root = (KeyRoot) findViewById(R.id.root);
         if (root != null) {
             root.setFocusable(true);
             root.setFocusableInTouchMode(true);
-            root.setOnKeyListener(keyL);
+            root.setAgentKeyListener(keyL);   // dispatchKeyEvent 层拦截：不依赖焦点
             root.requestFocus();
             main.postDelayed(new Runnable() {
                 @Override public void run() {
@@ -232,15 +236,26 @@ public class DreamSaver extends DreamService {
     /** 刷新消息列表（全部消息，每条 = 内容 + 时间），背景图取最后一条带图的 */
     private void refresh() {
         if (list == null) return;
+        selectedIndex = -1;   // 刷新后清除选中（列表重建）
         list.removeAllViews();
         List<MsgStore.Msg> msgs = MsgStore.all(this);
         Bitmap bm = null;
         if (msgs.isEmpty()) {
-            addEntry("暂无推送消息\n局域网推送端口 " + PushServerService.PORT, "", 0);
+            addEntry("暂无推送消息\n局域网推送端口 " + PushServerService.PORT, "", 0, "");
         } else {
             for (MsgStore.Msg m : msgs) {
                 String text = (m.text != null && m.text.length() > 0) ? m.text : m.title;
-                addEntry(text, m.color, m.ts);
+                // 4 位代码显示在日期时间标签后面（不干扰正文阅读）
+                LinearLayout entry = addEntry(text, m.color, m.ts, m.code);
+                // 遥控器选中/删除：条目可获焦 + 高亮，tag 存 4 位代码
+                entry.setFocusable(true);
+                entry.setFocusableInTouchMode(true);
+                entry.setTag(m.code != null ? m.code : "");
+                entry.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                    @Override public void onFocusChange(View v, boolean hasFocus) {
+                        v.setBackgroundColor(hasFocus ? 0x40FFFFFF : Color.TRANSPARENT);
+                    }
+                });
                 if (bm == null && m.image != null && m.image.length() > 0) bm = decode(m.image);
             }
         }
@@ -298,7 +313,54 @@ public class DreamSaver extends DreamService {
         if (dreaming) sh.postDelayed(resumeAuto, ms);
     }
 
-    private void addEntry(String text, String colorHex, long ts) {
+    /** 遥控器 UP/DOWN：移动选中消息（高亮），并滚动到可见 */
+    private void moveFocus(int delta) {
+        if (list == null || list.getChildCount() == 0) return;
+        int n = list.getChildCount();
+        int base = (selectedIndex >= 0 && selectedIndex < n) ? selectedIndex : -1;
+        int next = base < 0 ? (delta > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, base + delta));
+        selectedIndex = next;
+        highlight(next);
+        View v = list.getChildAt(next);
+        if (v != null) {
+            v.requestFocus();
+            if (scroll != null) {
+                int top = v.getTop() - scroll.getHeight() / 3;
+                scroll.smoothScrollTo(0, Math.max(0, top));
+            }
+        }
+        pauseAutoScrollFor(AUTO_MANUAL_PAUSE);
+    }
+
+    /** 直接给指定条目上高亮色（不依赖焦点状态），其余清除 */
+    private void highlight(int idx) {
+        if (list == null) return;
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View c = list.getChildAt(i);
+            c.setBackgroundColor(i == idx ? 0x40FFFFFF : Color.TRANSPARENT);
+        }
+    }
+
+    /** 遥控器 OK/删除键：删除选中消息（按 4 位代码；删除后列表刷新） */
+    private void deleteSelected() {
+        if (list == null) return;
+        int idx = selectedIndex;
+        if (idx < 0 || idx >= list.getChildCount()) {
+            Log.i(TAG, "delete: 无选中消息（selectedIndex=" + idx + "）");
+            return;
+        }
+        View entry = list.getChildAt(idx);
+        Object tag = entry != null ? entry.getTag() : null;
+        String code = tag instanceof String ? (String) tag : "";
+        if (code.length() == 0) {
+            Log.i(TAG, "delete: 该消息无代码（idx=" + idx + "）");
+            return;
+        }
+        Log.i(TAG, "delete by remote: code=" + code);
+        MsgStore.removeByCode(this, code);   // 触发 Listener -> refresh
+    }
+
+    private LinearLayout addEntry(String text, String colorHex, long ts, String code) {
         LinearLayout entry = new LinearLayout(this);
         entry.setOrientation(LinearLayout.VERTICAL);
         entry.setPadding(dp(4), dp(16), dp(4), dp(16));
@@ -312,13 +374,17 @@ public class DreamSaver extends DreamService {
 
         if (ts > 0) {
             TextView dt = new TextView(this);
-            dt.setText(DateFormat.format("yyyy-MM-dd HH:mm", ts));
+            // 4 位代码放在日期时间标签后面（如 "2026-12-29 07:42 [5059]"），不干扰正文
+            String dtText = DateFormat.format("yyyy-MM-dd HH:mm", ts).toString();
+            if (code != null && code.length() > 0) dtText += "  [" + code + "]";
+            dt.setText(dtText);
             dt.setTextSize(19);
             dt.setTextColor(0xFF9AA6B8);
             dt.setPadding(0, dp(10), 0, 0);
             entry.addView(dt);
         }
         list.addView(entry);
+        return entry;
     }
 
     private void updateDate() {

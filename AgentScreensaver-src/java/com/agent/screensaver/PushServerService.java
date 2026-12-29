@@ -324,11 +324,35 @@ public class PushServerService extends Service {
                 String color = o.optString("color", "");       // 消息文字颜色，如 "#FF5722"（可选）
                 long dur = o.optLong("duration", 0);           // 本条轮播时长 ms，<=0 用默认
                 if ("replace".equals(mode)) MsgStore.clear(this);
-                MsgStore.push(this, title, text, image, color, dur);
+                String code = MsgStore.push(this, title, text, image, color, dur);
                 updateOverlay();
                 notifyPush(title, text);
-                Log.i(TAG, "push[" + mode + "]: " + title + " / " + text + " q=" + MsgStore.size(this));
+                Log.i(TAG, "push[" + mode + "]: " + title + " / " + text + " q=" + MsgStore.size(this) + " code=" + code);
                 return "{\"ok\":true,\"ts\":" + System.currentTimeMillis()
+                        + ",\"queue\":" + MsgStore.size(this)
+                        + ",\"code\":" + JSONObject.quote(code) + "}";
+            }
+            if (path.startsWith("/del")) {
+                // 按 4 位代码删除单条：/del?code=XXXX 或 body {"code":"XXXX"}
+                String code = null;
+                int q = path.indexOf('?');
+                String query = q >= 0 ? path.substring(q + 1) : "";
+                if (query.length() > 0) {
+                    for (String kv : query.split("&")) {
+                        String[] p = kv.split("=");
+                        if (p.length == 2 && "code".equals(p[0])) code = p[1];
+                    }
+                }
+                if (code == null && body != null && body.length() > 0) {
+                    try { code = new JSONObject(body).optString("code", null); } catch (Exception ignored) {}
+                }
+                if (code == null || code.length() == 0)
+                    return "{\"ok\":false,\"err\":\"need code=XXXX\"}";
+                boolean removed = MsgStore.removeByCode(this, code);
+                updateOverlay();
+                Log.i(TAG, "del code=" + code + " removed=" + removed + " q=" + MsgStore.size(this));
+                return "{\"ok\":" + removed
+                        + ",\"removed\":" + removed
                         + ",\"queue\":" + MsgStore.size(this) + "}";
             }
             if (path.startsWith("/clear") && "POST".equals(method)) {
@@ -337,14 +361,24 @@ public class PushServerService extends Service {
                 return "{\"ok\":true,\"queue\":0}";
             }
             if (path.startsWith("/status")) {
+                MsgStore.migrate(this);   // 旧消息补 4 位代码
                 MsgStore.Msg m = MsgStore.current(this);
                 int wk = WakeKey.get(this);
+                String[] codes = MsgStore.codes(this);
+                StringBuilder cs = new StringBuilder("[");
+                for (int i = 0; i < codes.length; i++) {
+                    if (i > 0) cs.append(",");
+                    cs.append(JSONObject.quote(codes[i]));
+                }
+                cs.append("]");
                 return "{\"ok\":true,\"port\":" + PORT
                         + ",\"queue\":" + MsgStore.size(this)
                         + ",\"max\":" + MsgStore.getMax(this)
                         + ",\"index\":" + MsgStore.index(this)
                         + ",\"title\":" + JSONObject.quote(m != null ? m.title : "")
                         + ",\"text\":" + JSONObject.quote(m != null ? m.text : "")
+                        + ",\"code\":" + JSONObject.quote(m != null ? m.code : "")
+                        + ",\"codes\":" + cs
                         + ",\"ts\":" + (m != null ? m.ts : 0)
                         + ",\"wakeKey\":" + wk
                         + ",\"wakeKeyName\":" + JSONObject.quote(wk != 0 ? WakeKey.name(wk) : "")

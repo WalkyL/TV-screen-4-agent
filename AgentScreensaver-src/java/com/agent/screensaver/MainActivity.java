@@ -181,10 +181,11 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    // 唤醒循环：先 stayon true 唤醒 → 释放 → awaken → nap（顺序/间隔实测必需）
-                    runSu("svc power stayon true");  Thread.sleep(2000);
-                    runSu("svc power stayon false"); Thread.sleep(1000);
-                    runSu("service call dreams 2");  Thread.sleep(1000);
+                    // 立即启动屏保：确保屏幕亮 → dream(3) 立即进入（不等超时）→ 回退 nap(1)。
+                    // 注意：不要用 dreams 2（awake）——它把电视唤醒，随后 nap 会睡眠而非进屏保。
+                    runSu("svc power stayon true");  Thread.sleep(1000);
+                    runSu("svc power stayon false"); Thread.sleep(500);
+                    runSu("service call dreams 3");  Thread.sleep(600);
                     runSu("service call dreams 1");
                     main.post(new Runnable() {
                         @Override public void run() { Toast("✅ 已触发屏保（稍候应进入）"); }
