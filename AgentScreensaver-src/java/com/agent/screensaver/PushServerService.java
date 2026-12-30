@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -34,6 +35,8 @@ import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Enumeration;
 
 /** 局域网推送端口：接收 agent 推送的消息，写入 MsgStore 并通知屏保刷新 */
@@ -51,6 +54,14 @@ public class PushServerService extends Service {
     /** 图+MP3 播放：MP3 为 http URL 或 base64（base64 解码到缓存文件播放），一次推送播一次 */
     private MediaPlayer mp;
     private volatile boolean playing = false;
+    /** 运行中的服务实例（供屏保遥控器停止键调 stopAudio） */
+    private static PushServerService sInstance;
+
+    /** 停止键（遥控器）调用的静态停止：停背景乐/独立音频 */
+    public static void requestStopAudio() {
+        PushServerService s = sInstance;
+        if (s != null) s.stopAudio();
+    }
 
     /** skill 文本：优先电视上可更新的外部副本（/data/data/.../files/skill.md），回退 APK assets 内置副本 */
     private String skillText() {
@@ -86,6 +97,7 @@ public class PushServerService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        sInstance = this;
         ensureOverlay();
     }
 
@@ -332,12 +344,41 @@ public class PushServerService extends Service {
                 String mode = o.optString("mode", "append");   // append(默认) | replace(清空后推送)
                 String color = o.optString("color", "");       // 消息文字颜色，如 "#FF5722"（可选）
                 long dur = o.optLong("duration", 0);           // 本条轮播时长 ms，<=0 用默认
+                long interval = o.optLong("interval", 0);      // 多图轮播切换间隔 ms，<=0 用默认 8000
+                boolean loop = o.optBoolean("loop", true);     // 音频循环（默认 true，模式A 背景乐）
+                // 解析幻灯片：优先 slides=[{image,audio}]（模式B 每图各自音频）；否则 images=[b64...] + audio(背景乐)（模式A）；否则 image + audio
+                List<MsgStore.Slide> slides = new ArrayList<MsgStore.Slide>();
+                String bgm = "";
+                JSONArray sa = o.optJSONArray("slides");
+                if (sa != null && sa.length() > 0) {
+                    for (int i = 0; i < sa.length(); i++) {
+                        JSONObject so = sa.optJSONObject(i);
+                        if (so == null) continue;
+                        String im = so.optString("image", "");
+                        String au = so.optString("audio", "");
+                        if (im.length() > 0) slides.add(new MsgStore.Slide(im, au.length() > 0 ? au : null));
+                    }
+                } else {
+                    JSONArray ia = o.optJSONArray("images");
+                    if (ia != null && ia.length() > 0) {
+                        for (int i = 0; i < ia.length(); i++) {
+                            String im = ia.optString(i, "");
+                            if (im.length() > 0) slides.add(new MsgStore.Slide(im, null));
+                        }
+                        bgm = audio;   // 模式A：audio 当整套幻灯片的背景乐
+                    } else if (image.length() > 0) {
+                        slides.add(new MsgStore.Slide(image, null));
+                        bgm = audio;
+                    }
+                }
                 if ("replace".equals(mode)) MsgStore.clear(this);
-                String code = MsgStore.push(this, title, text, image, audio, color, dur);
-                if (audio != null && audio.length() > 0) playAudio(audio);
+                String code = MsgStore.pushSlides(this, title, text, slides, bgm, color, dur, interval);
+                // 音频：模式A(bgm) 立即循环播；模式B(slides 每张各自音频，无 bgm) 由屏保轮播时播
+                if (bgm.length() > 0) playAudio(bgm, loop);
                 updateOverlay();
                 notifyPush(title, text);
-                Log.i(TAG, "push[" + mode + "]: " + title + " / " + text + " q=" + MsgStore.size(this) + " code=" + code + " audio=" + (audio != null && audio.length() > 0));
+                Log.i(TAG, "push[" + mode + "]: " + title + " / " + text + " q=" + MsgStore.size(this)
+                        + " code=" + code + " slides=" + slides.size() + " bgm=" + (bgm.length() > 0) + " loop=" + loop);
                 return "{\"ok\":true,\"ts\":" + System.currentTimeMillis()
                         + ",\"queue\":" + MsgStore.size(this)
                         + ",\"code\":" + JSONObject.quote(code) + "}";
@@ -417,8 +458,9 @@ public class PushServerService extends Service {
                         }
                     }
                     if (src.length() == 0) return "{\"ok\":false,\"err\":\"need url|b64\"}";
-                    playAudio(src);
-                    return "{\"ok\":true,\"playing\":true}";
+                    boolean loop = o.optBoolean("loop", false);
+                    playAudio(src, loop);
+                    return "{\"ok\":true,\"playing\":true,\"loop\":" + loop + "}";
                 }
                 return "{\"ok\":true,\"playing\":" + playing + "}";
             }
@@ -454,25 +496,34 @@ public class PushServerService extends Service {
         }
     }
 
+    /** 设置 MediaPlayer 数据源：src 为 http(s) URL、本地文件路径、或 base64（解码到缓存文件播放）。抛异常即失败。 */
+    static void setAudioSource(MediaPlayer p, android.content.Context ctx, String src) throws Exception {
+        if (src.startsWith("http")) {
+            p.setDataSource(src);
+        } else if (new File(src).exists()) {
+            p.setDataSource(src);
+        } else {
+            byte[] d = Base64.decode(src, Base64.DEFAULT);
+            File f = new File(ctx.getCacheDir(), "push_audio.mp3");
+            FileOutputStream fo = new FileOutputStream(f);
+            fo.write(d);
+            fo.close();
+            p.setDataSource(f.getAbsolutePath());
+        }
+    }
+
     /** 播放 MP3：src 为 http(s) URL、本地文件路径、或 base64（解码到缓存文件播放）。一次推送播放一次，新播放替换旧的。 */
-    private void playAudio(String src) {
+    private void playAudio(String src) { playAudio(src, false); }
+
+    /** loop=true 循环播放；新播放替换旧的。 */
+    private void playAudio(String src, boolean loop) {
         try {
             stopAudio();
             if (src == null || src.length() == 0) return;
             MediaPlayer p = new MediaPlayer();
             p.setAudioStreamType(AudioManager.STREAM_MUSIC);
-            if (src.startsWith("http")) {
-                p.setDataSource(src);
-            } else if (new File(src).exists()) {
-                p.setDataSource(src);
-            } else {
-                byte[] d = Base64.decode(src, Base64.DEFAULT);
-                File f = new File(getCacheDir(), "push_audio.mp3");
-                FileOutputStream fo = new FileOutputStream(f);
-                fo.write(d);
-                fo.close();
-                p.setDataSource(f.getAbsolutePath());
-            }
+            setAudioSource(p, this, src);
+            p.setLooping(loop);
             p.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 public void onPrepared(MediaPlayer mp) { try { mp.start(); } catch (Exception ignored) {} }
             });
@@ -489,7 +540,7 @@ public class PushServerService extends Service {
             p.prepareAsync();
             mp = p;
             playing = true;
-            Log.i(TAG, "audio play: " + (src.startsWith("http") ? src : (src.length() > 32 ? src.substring(0, 32) + "…" : src)));
+            Log.i(TAG, "audio play(loop=" + loop + "): " + (src.startsWith("http") ? src : (src.length() > 32 ? src.substring(0, 32) + "…" : src)));
         } catch (Throwable t) {
             Log.w(TAG, "playAudio", t);
             playing = false;
@@ -526,6 +577,7 @@ public class PushServerService extends Service {
     public void onDestroy() {
         running = false;
         stopAudio();
+        if (sInstance == this) sInstance = null;
         try { if (server != null) server.close(); } catch (Exception ignored) {}
         try { if (overlayView != null && wm != null) wm.removeView(overlayView); } catch (Exception ignored) {}
         super.onDestroy();

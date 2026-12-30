@@ -37,14 +37,25 @@ public class MsgStore {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    /** 一张幻灯片：图片 + 可选音频（模式B：每张图各自的音频） */
+    public static class Slide {
+        public final String image, audio;
+        public Slide(String image, String audio) { this.image = image; this.audio = audio; }
+    }
+
     /** 一条队列消息 */
     public static class Msg {
-        public final String title, text, image, color, code;
-        public final String audio;
-        public final long ts, dur;
-        public Msg(String title, String text, String image, String audio, String color, long ts, long dur, String code) {
+        public final String title, text, image, audio, color, code;
+        /** 多图轮播（每图可选音频）；单图时 size=1 */
+        public final List<Slide> slides;
+        /** 模式A：整套幻灯片的背景音乐（循环） */
+        public final String bgm;
+        public final long ts, dur, interval;
+        public Msg(String title, String text, String image, String audio, List<Slide> slides, String bgm,
+                   String color, long ts, long dur, long interval, String code) {
             this.title = title; this.text = text; this.image = image; this.audio = audio;
-            this.color = color; this.ts = ts; this.dur = dur; this.code = code;
+            this.slides = slides; this.bgm = bgm; this.color = color; this.ts = ts; this.dur = dur;
+            this.interval = interval; this.code = code;
         }
     }
 
@@ -60,27 +71,70 @@ public class MsgStore {
         String text = o.optString("text", "");
         String image = o.optString("image", "");
         String audio = o.optString("audio", "");
+        String bgm = o.optString("bgm", "");
         String color = o.optString("color", "");
         String code = o.optString("code", "");
         long ts = o.optLong("ts", 0);
         long dur = o.optLong("dur", 0);
-        return new Msg(title, text, image, audio, color, ts, dur, code);
+        long interval = o.optLong("interval", 0);
+        List<Slide> slides = new ArrayList<Slide>();
+        JSONArray sa = o.optJSONArray("slides");
+        if (sa != null) {
+            for (int i = 0; i < sa.length(); i++) {
+                JSONObject so = sa.optJSONObject(i);
+                if (so == null) continue;
+                String im = so.optString("image", "");
+                String au = so.optString("audio", "");
+                if (im.length() > 0) slides.add(new Slide(im, au.length() > 0 ? au : null));
+            }
+        } else if (image.length() > 0) {
+            slides.add(new Slide(image, audio.length() > 0 ? audio : null));
+        }
+        if (bgm.length() == 0) bgm = audio;   // 兼容：旧 audio 当背景乐
+        return new Msg(title, text, image, audio, slides, bgm, color, ts, dur, interval, code);
     }
 
-    /** 追加一条消息到队列（durMs<=0 用屏保默认轮播时长；color 为空则用默认白色）；audio 为 MP3 URL 或 base64；返回本条 4 位代码 */
+    /** 兼容单图单音：追加一条（imageB64 + audio→bgm 循环）；返回本条 4 位代码 */
     public static synchronized String push(Context c, String title, String text, String imageB64, String audio, String color, long durMs) {
+        List<Slide> slides = new ArrayList<Slide>();
+        if (imageB64 != null && imageB64.length() > 0) slides.add(new Slide(imageB64, null));
+        return pushSlides(c, title, text, slides, audio == null ? "" : audio, color, durMs, 0);
+    }
+
+    /** 追加一条消息（slides=多图轮播，每图可选音频；bgm=模式A背景乐循环；interval=幻灯片切换ms，<=0 用默认）；返回本条 4 位代码 */
+    public static synchronized String pushSlides(Context c, String title, String text, List<Slide> slides,
+                                                 String bgm, String color, long durMs, long interval) {
         JSONArray q = queue(c);
         JSONObject m = new JSONObject();
         try {
             String code = nextCode(c, q);
             m.put("title", title == null ? "通知" : title);
             m.put("text", text == null ? "" : text);
-            m.put("image", imageB64 == null ? "" : imageB64);
-            m.put("audio", audio == null ? "" : audio);
+            JSONArray sa = new JSONArray();
+            String firstImage = null;
+            if (slides != null) {
+                for (Slide s : slides) {
+                    if (s == null || s.image == null) continue;
+                    JSONObject so = new JSONObject();
+                    so.put("image", s.image);
+                    if (s.audio != null && s.audio.length() > 0) so.put("audio", s.audio);
+                    sa.put(so);
+                    if (firstImage == null) firstImage = s.image;
+                }
+            }
+            if (sa.length() > 0) {
+                m.put("slides", sa);
+                m.put("image", firstImage);   // 兼容单图字段
+            }
+            if (bgm != null && bgm.length() > 0) {
+                m.put("bgm", bgm);
+                m.put("audio", bgm);                    // 兼容
+            }
             m.put("color", color == null ? "" : color);
             m.put("code", code);
             m.put("ts", System.currentTimeMillis());
             if (durMs > 0) m.put("dur", durMs);
+            if (interval > 0) m.put("interval", interval);
             q.put(m);
             // FIFO：超出上限时丢最旧（API 18 无 JSONArray.remove(int)，超限时重建数组）
             q = trimTo(c, getMax(c), q);

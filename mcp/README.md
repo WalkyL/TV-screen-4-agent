@@ -29,8 +29,8 @@ python tv_mcp_server.py --http 9000
 |---|---|
 | `tv_discover` | UDP 8899 发现电视，返回当前 `host`/`push`/`status`/`skillUrl`/`city`/`queue`/`scrollSpeed` |
 | `tv_status` | 查询队列状态（`queue`/`max`/当前消息/`wakeKey`/`scrollSpeed`/`city`） |
-| `tv_push` | 追加一条消息：`title`/`text`/`image`(base64 PNG/JPEG 背景)/`audio`(MP3 URL 或 base64，**图+音播放**)/`color`(#RRGGBB)/`mode`(append/replace)/`duration`(废弃) |
-| `tv_audio` | 播放/停止 MP3：`url`(http(s) MP3 或电视本地文件) / `b64`(base64 MP3) / `action`=stop |
+| `tv_push` | 追加一条消息：`title`/`text`/`image`(base64 PNG/JPEG 背景)/`images`(base64 图数组，多图轮播)/`audio`(MP3 URL 或 base64，模式A 背景乐，收到即循环)/`slides`([{image,audio}] 每图各自音频)/`interval`(轮播间隔ms)/`loop`(音频循环)/`color`/`mode`(append/replace)/`duration`(废弃) |
+| `tv_audio` | 播放/停止 MP3：`url`(http(s) MP3 或电视本地文件) / `b64`(base64 MP3) / `action`=stop / `loop`=True 循环 |
 | `tv_audio_status` | 查询当前是否在播放（`{"playing":bool}`） |
 | `tv_clear` | 清空队列 |
 | `tv_limit` | 读（省略 `max`）或设（1–200）队列上限 |

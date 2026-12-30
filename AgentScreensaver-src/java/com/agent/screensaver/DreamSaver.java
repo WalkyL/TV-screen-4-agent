@@ -3,6 +3,8 @@ package com.agent.screensaver;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -50,6 +52,13 @@ public class DreamSaver extends DreamService {
     private ImageView qr;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean dreaming = false;
+
+    // ---- 多图轮播 + 音频（模式A 背景乐由 PushServerService 播；模式B 每张各自音频由本类播）----
+    private static final long SLIDE_INTERVAL = 8000L;   // 默认切换间隔 ms
+    private Runnable slideshowTick;
+    private int slideIndex = 0;
+    private MediaPlayer slideMp;   // 模式B 当前张音频
+    private MsgStore.Msg slideMsg; // 当前幻灯片消息（供左右键换图）
 
     // ---- 自动滚动：慢速连续滚动，到底后暂停并回到顶部循环 ----
     private static final int AUTO_STEP = 2;             // 每 tick 滚动像素
@@ -142,6 +151,14 @@ public class DreamSaver extends DreamService {
                     // 遥控器删除：UP/DOWN 选中消息（高亮），OK/ENTER/删除键删除选中
                     if (keyCode == KeyEvent.KEYCODE_DPAD_UP) { moveFocus(-1); return true; }
                     if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) { moveFocus(1); return true; }
+                    // 左右键：切换幻灯片（多图轮播上一张/下一张）
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) { switchSlide(-1); return true; }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { switchSlide(1); return true; }
+                    // 停止/暂停键：停止音乐（背景乐/当前张音频）
+                    if (keyCode == KeyEvent.KEYCODE_MEDIA_STOP || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE
+                            || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                        stopAudioNow(); return true;
+                    }
                     if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
                             || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || keyCode == KeyEvent.KEYCODE_DEL
                             || keyCode == KeyEvent.KEYCODE_FORWARD_DEL) {
@@ -210,6 +227,7 @@ public class DreamSaver extends DreamService {
         dreaming = false;
         main.removeCallbacks(tick);
         stopAutoScroll();
+        stopSlideshow();
         MsgStore.setListener(null);
         super.onDreamingStopped();
     }
@@ -254,8 +272,10 @@ public class DreamSaver extends DreamService {
         if (list == null) return;
         selectedIndex = -1;   // 刷新后清除选中（列表重建）
         list.removeAllViews();
+        stopSlideshow();     // 停止旧幻灯片/音频
         List<MsgStore.Msg> msgs = MsgStore.all(this);
         Bitmap bm = null;
+        MsgStore.Msg slideMsg = null;   // 最后一条带图者生效（背景 + 轮播）
         if (msgs.isEmpty()) {
             addEntry("暂无推送消息\n局域网推送端口 " + PushServerService.PORT, "", 0, "");
         } else {
@@ -272,12 +292,16 @@ public class DreamSaver extends DreamService {
                         v.setBackgroundColor(hasFocus ? 0x40FFFFFF : Color.TRANSPARENT);
                     }
                 });
-                if (bm == null && m.image != null && m.image.length() > 0) bm = decode(m.image);
+                if (m.slides != null && m.slides.size() > 0) {
+                    bm = decode(m.slides.get(0).image);
+                    slideMsg = m;
+                }
             }
         }
-        if (bm != null) {
+        if (slideMsg != null) {
             bg.setVisibility(View.VISIBLE);
             bg.setImageBitmap(bm);
+            startSlideshow(slideMsg);
         } else {
             bg.setVisibility(View.GONE);
         }
@@ -291,6 +315,95 @@ public class DreamSaver extends DreamService {
             });
         }
         Log.i(TAG, "list size=" + msgs.size());
+    }
+
+    // ---- 多图轮播：bg 定时切换幻灯片；模式B(每张各自音频)切换时换音 ----
+    private void startSlideshow(MsgStore.Msg m) {
+        if (m == null || m.slides == null || m.slides.size() == 0) return;
+        slideMsg = m;
+        slideIndex = 0;
+        // 模式A：bgm 已由 PushServerService 循环播（不在此控制）；模式B：播当前张音频
+        if (m.bgm == null || m.bgm.length() == 0) playSlideAudio(m.slides.get(0).audio);
+        if (m.slides.size() > 1) {
+            final long interval = m.interval > 0 ? m.interval : SLIDE_INTERVAL;
+            final MsgStore.Msg fm = m;
+            slideshowTick = new Runnable() {
+                @Override public void run() {
+                    slideIndex = (slideIndex + 1) % fm.slides.size();
+                    Bitmap b = decode(fm.slides.get(slideIndex).image);
+                    if (b != null) bg.setImageBitmap(b);
+                    if (fm.bgm == null || fm.bgm.length() == 0) playSlideAudio(fm.slides.get(slideIndex).audio);
+                    main.postDelayed(this, interval);
+                }
+            };
+            main.postDelayed(slideshowTick, interval);
+        }
+    }
+
+    /** 遥控器左右键：手动切换幻灯片（上一张/下一张），并重置轮播定时器 */
+    private void switchSlide(int delta) {
+        if (slideMsg == null || slideMsg.slides == null || slideMsg.slides.size() <= 1) {
+            Log.i(TAG, "slide switch: 无多图轮播");
+            return;
+        }
+        int n = slideMsg.slides.size();
+        slideIndex = ((slideIndex + delta) % n + n) % n;   // 环绕
+        Bitmap b = decode(slideMsg.slides.get(slideIndex).image);
+        if (b != null) bg.setImageBitmap(b);
+        if (slideMsg.bgm == null || slideMsg.bgm.length() == 0) playSlideAudio(slideMsg.slides.get(slideIndex).audio);
+        if (slideshowTick != null) {
+            main.removeCallbacks(slideshowTick);
+            final long interval = slideMsg.interval > 0 ? slideMsg.interval : SLIDE_INTERVAL;
+            main.postDelayed(slideshowTick, interval);
+        }
+        Log.i(TAG, "slide manual " + (delta > 0 ? "next" : "prev") + " -> " + slideIndex + "/" + n);
+    }
+
+    /** 遥控器停止/暂停键：停止背景乐（模式A 由 PushServerService 播）+ 当前张音频（模式B） */
+    private void stopAudioNow() {
+        PushServerService.requestStopAudio();
+        stopSlideMp();
+        Log.i(TAG, "stop audio by remote");
+    }
+
+    private void playSlideAudio(String src) {
+        stopSlideMp();
+        if (src == null || src.length() == 0) return;
+        try {
+            MediaPlayer p = new MediaPlayer();
+            p.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            PushServerService.setAudioSource(p, this, src);
+            p.setLooping(false);
+            p.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+                public void onPrepared(MediaPlayer mp) { try { mp.start(); } catch (Exception ignored) {} }
+            });
+            p.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                public void onCompletion(MediaPlayer mp) { /* 播完即止，图切换时换下一张 */ }
+            });
+            p.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                public boolean onError(MediaPlayer mp, int what, int extra) {
+                    Log.w(TAG, "slide mp error what=" + what + " extra=" + extra);
+                    return true;
+                }
+            });
+            p.prepareAsync();
+            slideMp = p;
+            Log.i(TAG, "slide audio: " + (src.startsWith("http") ? src : (src.length() > 32 ? src.substring(0, 32) + "…" : src)));
+        } catch (Throwable t) {
+            Log.w(TAG, "playSlideAudio", t);
+        }
+    }
+
+    private void stopSlideMp() {
+        try {
+            if (slideMp != null) { slideMp.stop(); slideMp.release(); slideMp = null; }
+        } catch (Throwable t) { Log.w(TAG, "stopSlideMp", t); }
+    }
+
+    private void stopSlideshow() {
+        if (slideshowTick != null) { main.removeCallbacks(slideshowTick); slideshowTick = null; }
+        stopSlideMp();
+        slideMsg = null;
     }
 
     /** 启动自动滚动：仅当内容超高时才滚（布局完成后检测） */
