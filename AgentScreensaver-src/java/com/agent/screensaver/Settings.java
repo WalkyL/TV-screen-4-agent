@@ -10,6 +10,7 @@ public class Settings {
     public static final String K_CITY = "city";
     public static final String K_LAT = "lat";
     public static final String K_LON = "lon";
+    public static final String K_LANG = "lang";
 
     public static final int DEFAULT_SPEED = 40;              // px/s
     public static final String DEFAULT_CITY = "北京";
@@ -120,6 +121,13 @@ public class Settings {
         String c = city.trim();
         for (String[] e : TQ_CODES) if (e[0].equals(c)) return e[1];
         return null;
+    }
+
+    /** 屏保显示语言码（zh/en/ru/sr/es/de），默认 zh（中文） */
+    public static String lang(Context c) { return pref(c).getString(K_LANG, "zh"); }
+
+    public static void setLang(Context c, String lang) {
+        pref(c).edit().putString(K_LANG, lang).apply();
     }
 
     /** 省/直辖市名列表（两级选择的第 1 级） */

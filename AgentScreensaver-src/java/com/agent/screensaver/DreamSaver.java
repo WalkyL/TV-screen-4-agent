@@ -15,8 +15,10 @@ import android.text.format.DateFormat;
 import android.util.Base64;
 import android.util.Log;
 import android.util.Xml;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -170,6 +172,9 @@ public class DreamSaver extends DreamService {
                             || keyCode == KeyEvent.KEYCODE_FORWARD_DEL) {
                         deleteSelected(); return true;
                     }
+                    // 数字键 1-6：切换显示语言（中文/英语/俄语/塞尔维亚语/西班牙语/德语）
+                    int ln = langNum(keyCode);
+                    if (ln > 0) { switchLang(ln); return true; }
                     // 唤醒：设置了唤醒键则仅该键唤醒（供 IR 发送器使用），否则任意键唤醒
                     int wk = WakeKey.get(DreamSaver.this);
                     if (wk != 0 && keyCode != wk) {
@@ -285,7 +290,8 @@ public class DreamSaver extends DreamService {
         Bitmap bm = null;
         MsgStore.Msg slideMsg = null;   // 最后一条带图者生效（背景 + 轮播）
         if (msgs.isEmpty()) {
-            addEntry("暂无推送消息\n局域网推送端口 " + PushServerService.PORT, "", 0, "");
+            String lg = Settings.lang(this);
+            addEntry(Lang.emptyMsg(lg) + "\n" + Lang.pushPort(lg) + " " + PushServerService.PORT, "", 0, "");
         } else {
             for (MsgStore.Msg m : msgs) {
                 String text = (m.text != null && m.text.length() > 0) ? m.text : m.title;
@@ -509,13 +515,58 @@ public class DreamSaver extends DreamService {
         MsgStore.removeByCode(this, code);   // 触发 Listener -> refresh
     }
 
+    /** 数字键码 → 语言序号 1..6（KEYCODE_1..6 及小键盘 1..6）；非数字键返回 0 */
+    private static int langNum(int keyCode) {
+        if (keyCode >= KeyEvent.KEYCODE_1 && keyCode <= KeyEvent.KEYCODE_6) {
+            return keyCode - KeyEvent.KEYCODE_1 + 1;
+        }
+        if (keyCode >= KeyEvent.KEYCODE_NUMPAD_1 && keyCode <= KeyEvent.KEYCODE_NUMPAD_6) {
+            return keyCode - KeyEvent.KEYCODE_NUMPAD_1 + 1;
+        }
+        return 0;
+    }
+
+    /** 切换显示语言（1=中文..6=德语）：存偏好 + 立即用新语言重渲染日期/天气/占位 */
+    private void switchLang(int num) {
+        if (num < 1 || num > Lang.CODES.length) return;
+        String lang = Lang.CODES[num - 1];
+        Settings.setLang(this, lang);
+        updateDate();
+        invalidateWeather();     // 天气文案随语言变 → 清缓存重新拉取
+        fetchWeather();
+        refresh();               // 重建列表（刷新"暂无推送消息/（无内容）"占位为当前语言）
+        showLangHint(lang);      // 短暂显示语言名作为反馈
+        Log.i(TAG, "lang -> " + lang + " (" + Lang.NAMES[num - 1] + ")");
+    }
+
+    /** 顶部短暂浮层显示当前语言名（切换反馈；2.5s 后自动移除） */
+    private void showLangHint(String lang) {
+        final View v = findViewById(R.id.root);
+        if (!(v instanceof android.view.ViewGroup)) return;
+        final android.view.ViewGroup root = (android.view.ViewGroup) v;
+        final TextView hint = new TextView(this);
+        hint.setText(Lang.NAMES[Lang.idx(lang)]);
+        hint.setTextSize(26);
+        hint.setTextColor(0xFFFFFFFF);
+        hint.setBackgroundColor(0x88000000);
+        hint.setPadding(dp(26), dp(10), dp(26), dp(10));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = dp(80);
+        root.addView(hint, lp);
+        main.postDelayed(new Runnable() {
+            @Override public void run() { root.removeView(hint); }
+        }, 2500L);
+    }
+
     private LinearLayout addEntry(String text, String colorHex, long ts, String code) {
         LinearLayout entry = new LinearLayout(this);
         entry.setOrientation(LinearLayout.VERTICAL);
         entry.setPadding(dp(4), dp(16), dp(4), dp(16));
 
         TextView tv = new TextView(this);
-        tv.setText(text != null && text.length() > 0 ? text : "（无内容）");
+        tv.setText(text != null && text.length() > 0 ? text : Lang.noContent(Settings.lang(this)));
         tv.setTextSize(34);
         tv.setTextColor(parseColor(colorHex));
         tv.setLineSpacing(0, 1.15f);
@@ -538,7 +589,7 @@ public class DreamSaver extends DreamService {
 
     private void updateDate() {
         if (date != null) {
-            date.setText(DateFormat.format("yyyy年M月d日 EEEE", System.currentTimeMillis()));
+            date.setText(Lang.date(Settings.lang(this), System.currentTimeMillis()));
         }
     }
 
@@ -619,13 +670,14 @@ public class DreamSaver extends DreamService {
         final String cityName = Settings.city(this);
         final double lat = Settings.lat(this), lon = Settings.lon(this);
         final String tq = Settings.tqCode(cityName);
+        final String lang = Settings.lang(this);
         new Thread(new Runnable() {
             @Override public void run() {
                 String s = null;
                 // 优先新浪天气通（乐视自带天气源，实测比 open-meteo 更贴近当地观测）
-                if (tq != null) s = fetchTianqitong(cityName, tq);
+                if (tq != null) s = fetchTianqitong(cityName, tq, lang);
                 // 回退 open-meteo（HTTP，电视 OpenSSL 过旧无法握手 TLS1.2）
-                if (s == null) s = fetchOpenMeteo(cityName, lat, lon);
+                if (s == null) s = fetchOpenMeteo(cityName, lat, lon, lang);
                 if (s != null) {
                     cachedWeather = s;
                     weatherTs = System.currentTimeMillis();
@@ -641,7 +693,7 @@ public class DreamSaver extends DreamService {
     }
 
     /** 新浪天气通：http://forecast.sina.cn/app/update.php?city=<码>，返回 XML；失败返回 null */
-    private static String fetchTianqitong(String cityName, String code) {
+    private static String fetchTianqitong(String cityName, String code, String lang) {
         try {
             HttpURLConnection conn = (HttpURLConnection) new URL(
                     "http://forecast.sina.cn/app/update.php?city=" + code).openConnection();
@@ -671,8 +723,12 @@ public class DreamSaver extends DreamService {
                 }
             }
             if (temp == Integer.MIN_VALUE) return null;
-            String s = cityName + " · " + (wc >= 0 ? tqDesc(wc) : "—") + " · " + temp + "°C";
-            if (feels != Integer.MIN_VALUE) s += "（体感" + feels + "°）";
+            String s = cityName + " · " + (wc >= 0 ? Lang.cond(lang, tqDesc(wc)) : "—") + " · " + temp + "°C";
+            if (feels != Integer.MIN_VALUE) {
+                // 中文保持原全角括号样式，其他语言用半角
+                if (Lang.idx(lang) == 0) s += "（" + Lang.feels(lang) + feels + "°）";
+                else s += " (" + Lang.feels(lang) + " " + feels + "°)";
+            }
             return s;
         } catch (Throwable t) {
             Log.w(TAG, "tianqitong", t);
@@ -680,48 +736,48 @@ public class DreamSaver extends DreamService {
         }
     }
 
-    /** 新浪天气通条件码 → 文字（中国天气网 d1.weather.com.cn 码表；未知保守显示"多云"） */
+    /** 新浪天气通条件码 → 条件键（中国天气网 d1.weather.com.cn 码表；未知保守"cloudy"） */
     private static String tqDesc(int code) {
-        if (code == 0) return "晴";
-        if (code == 1) return "多云";
-        if (code == 2) return "阴";
-        if (code == 3) return "阵雨";
-        if (code == 4) return "雷阵雨";
-        if (code == 5) return "雨夹雪";
-        if (code == 6) return "小雨";
-        if (code == 7) return "中雨";
-        if (code == 8) return "大雨";
-        if (code == 9) return "暴雨";
-        if (code >= 10 && code <= 11) return "大暴雨";
-        if (code == 12) return "阵雪";
-        if (code == 13) return "小雪";
-        if (code == 14) return "中雪";
-        if (code == 15) return "大雪";
-        if (code == 16) return "暴雪";
-        if (code == 17) return "雾";
-        if (code == 18) return "阴";
-        if (code == 19) return "霾";
-        if (code >= 20 && code <= 24) return "雨";
-        if (code >= 25 && code <= 27) return "雪";
-        if (code == 28) return "浮尘";
-        if (code == 29) return "扬沙";
-        if (code == 30) return "沙尘暴";
-        if (code == 31) return "霾";
-        if (code == 32 || code == 33 || code == 34 || code == 36) return "晴";
-        if (code == 35) return "雨夹雪";
-        if (code == 37 || code == 38) return "雷阵雨";
-        if (code == 39 || code == 40 || code == 45 || code == 47) return "阵雨";
-        if (code == 41) return "大雪";
-        if (code == 42) return "中雪";
-        if (code == 43 || code == 46 || code == 48 || code == 49) return "阵雪";
-        if (code == 44) return "多云";
-        if (code >= 50 && code <= 52) return "雾";
-        if (code >= 53) return "阴";
-        return "多云";
+        if (code == 0) return "clear";
+        if (code == 1) return "cloudy";
+        if (code == 2) return "overcast";
+        if (code == 3) return "showers";
+        if (code == 4) return "thunder";
+        if (code == 5) return "sleet";
+        if (code == 6) return "lightrain";
+        if (code == 7) return "modrain";
+        if (code == 8) return "heavyrain";
+        if (code == 9) return "rainstorm";
+        if (code >= 10 && code <= 11) return "heavystorm";
+        if (code == 12) return "snowshowers";
+        if (code == 13) return "lightsnow";
+        if (code == 14) return "modsnow";
+        if (code == 15) return "heavysnow";
+        if (code == 16) return "blizzard";
+        if (code == 17) return "fog";
+        if (code == 18) return "overcast";
+        if (code == 19) return "haze";
+        if (code >= 20 && code <= 24) return "rain";
+        if (code >= 25 && code <= 27) return "snow";
+        if (code == 28) return "dust";
+        if (code == 29) return "sand";
+        if (code == 30) return "sandstorm";
+        if (code == 31) return "haze";
+        if (code == 32 || code == 33 || code == 34 || code == 36) return "clear";
+        if (code == 35) return "sleet";
+        if (code == 37 || code == 38) return "thunder";
+        if (code == 39 || code == 40 || code == 45 || code == 47) return "showers";
+        if (code == 41) return "heavysnow";
+        if (code == 42) return "modsnow";
+        if (code == 43 || code == 46 || code == 48 || code == 49) return "snowshowers";
+        if (code == 44) return "cloudy";
+        if (code >= 50 && code <= 52) return "fog";
+        if (code >= 53) return "overcast";
+        return "cloudy";
     }
 
     /** open-meteo 回退：HTTP + current_weather，返回"城市 · 条件 · 温度°C"；失败返回 null */
-    private static String fetchOpenMeteo(String cityName, double lat, double lon) {
+    private static String fetchOpenMeteo(String cityName, double lat, double lon, String lang) {
         try {
             // 电视 OpenSSL 过旧，无法握手 HTTPS（Cloudflare 要求 TLS1.2）→ 用纯 HTTP
             HttpURLConnection conn = (HttpURLConnection) new URL(
@@ -737,7 +793,7 @@ public class DreamSaver extends DreamService {
                 if (cw != null) {
                     double temp = cw.optDouble("temperature", 0);
                     int wc = cw.optInt("weathercode", 0);
-                    return cityName + " · " + desc(wc) + " · " + Math.round(temp) + "°C";
+                    return cityName + " · " + Lang.cond(lang, desc(wc)) + " · " + Math.round(temp) + "°C";
                 }
             }
             conn.disconnect();
@@ -748,17 +804,17 @@ public class DreamSaver extends DreamService {
     }
 
     private static String desc(int code) {
-        if (code == 0) return "晴";
-        if (code == 1 || code == 2) return "多云";
-        if (code == 3) return "阴";
-        if (code == 45 || code == 48) return "雾";
-        if (code >= 51 && code <= 57) return "毛毛雨";
-        if (code >= 61 && code <= 67) return "雨";
-        if (code >= 71 && code <= 77) return "雪";
-        if (code >= 80 && code <= 82) return "阵雨";
-        if (code == 85 || code == 86) return "阵雪";
-        if (code >= 95) return "雷雨";
-        return "—";
+        if (code == 0) return "clear";
+        if (code == 1 || code == 2) return "cloudy";
+        if (code == 3) return "overcast";
+        if (code == 45 || code == 48) return "fog";
+        if (code >= 51 && code <= 57) return "lightrain";
+        if (code >= 61 && code <= 67) return "rain";
+        if (code >= 71 && code <= 77) return "snow";
+        if (code >= 80 && code <= 82) return "showers";
+        if (code == 85 || code == 86) return "snowshowers";
+        if (code >= 95) return "thunder";
+        return "cloudy";
     }
 
     private static byte[] readAll(InputStream in) throws Exception {
