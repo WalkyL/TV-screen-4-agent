@@ -39,18 +39,36 @@ public class FlagView extends View {
         p.setColor(bot); c.drawRect(0, h * (t + m) / total, w, h, p);
     }
 
-    /** 中国：红底 + 一颗大黄五角星 */
+    /** 中国五星红旗：红底 + 1 大黄星（一角朝上）+ 4 小星（各一角指向大星中心）。
+     *  按国旗法标准 30×20 网格：大星(5,5)R=3，小星(10,2)(12,4)(12,7)(10,9)R=1。 */
     private void drawCN(Canvas c, float w, float h) {
         p.setColor(0xFFDE2910); c.drawRect(0, 0, w, h, p);
         p.setColor(0xFFFFDE00);
-        float R = Math.min(w, h) * 0.24f;
-        float cx = w * 0.28f, cy = h * 0.42f;
+        float ux = w / 30f, uy = h / 20f;      // 网格格宽/格高
+        float u = Math.min(ux, uy);            // 星用正方形格，保证正圆星形
+        float bx = 5f * ux, by = 5f * uy;      // 大星中心 (5,5)
+        drawStar(c, bx, by, 3f * u, -1.5707963f);   // 大星：外接半径 3 格，一角朝上
+        float[][] small = {
+            {10f * ux, 2f * uy},
+            {12f * ux, 4f * uy},
+            {12f * ux, 7f * uy},
+            {10f * ux, 9f * uy}
+        };
+        for (float[] s : small) {
+            // 小星：一角指向大星中心（标准数学角，屏幕 y 向下）
+            float ang = (float) Math.atan2(by - s[1], bx - s[0]);
+            drawStar(c, s[0], s[1], u, ang);
+        }
+    }
+
+    /** 五角星：中心 (cx,cy)，外接半径 R，第一角指向 ang（弧度）；内接半径 = R*0.382（正五角星） */
+    private void drawStar(Canvas c, float cx, float cy, float R, float ang) {
         Path star = new Path();
         for (int i = 0; i < 10; i++) {
-            double ang = -Math.PI / 2 + i * Math.PI / 5;
-            double r = (i % 2 == 0) ? R : R * 0.4;
-            float x = cx + (float) (r * Math.cos(ang));
-            float y = cy + (float) (r * Math.sin(ang));
+            double a = ang + i * Math.PI / 5;
+            double r = (i % 2 == 0) ? R : R * 0.382;
+            float x = cx + (float) (r * Math.cos(a));
+            float y = cy + (float) (r * Math.sin(a));
             if (i == 0) star.moveTo(x, y); else star.lineTo(x, y);
         }
         star.close();
