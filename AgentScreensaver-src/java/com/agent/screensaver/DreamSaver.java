@@ -46,7 +46,7 @@ public class DreamSaver extends DreamService {
     private ScrollView scroll;
     private LinearLayout list;
     private TextClock clock;
-    private TextView date, weather, tvIp;
+    private TextView date, weather, skillUrlTv;
     private ImageView qr;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean dreaming = false;
@@ -103,7 +103,7 @@ public class DreamSaver extends DreamService {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             updateDate();
-            updateIpQr();   // IP 变化（DHCP）时刷新地址 + QR
+            updateSkillUrl();   // IP 变化（DHCP）时刷新 skill URL + QR
             fetchWeather();
             main.postDelayed(this, TICK_MS);
         }
@@ -124,7 +124,7 @@ public class DreamSaver extends DreamService {
         clock = (TextClock) findViewById(R.id.clock);
         date = (TextView) findViewById(R.id.date);
         weather = (TextView) findViewById(R.id.weather);
-        tvIp = (TextView) findViewById(R.id.tv_ip);
+        skillUrlTv = (TextView) findViewById(R.id.tv_skill_url);
         qr = (ImageView) findViewById(R.id.qr);
 
         // IR 唤醒 + 上下滚动 + HOME/返回退出
@@ -184,7 +184,7 @@ public class DreamSaver extends DreamService {
 
         refresh();
         updateDate();
-        updateIpQr();
+        updateSkillUrl();
         fetchWeather();
 
         // 队列变更（推送/清空）→ 刷新列表
@@ -409,14 +409,13 @@ public class DreamSaver extends DreamService {
         }
     }
 
-    /** 刷新电视 IP 文本 + 小 QR 码（编码 skill URL，手机 agent 扫码连接） */
-    private void updateIpQr() {
-        String ip = localIp();
-        if (tvIp != null) tvIp.setText(ip);
+    /** 刷新底部：左=时间/日期/天气；右=skill URL + 其上方小 QR 码（手机 agent 扫码连接） */
+    private void updateSkillUrl() {
+        String url = "http://" + localIp() + ":" + PushServerService.PORT + "/skill";
+        if (skillUrlTv != null) skillUrlTv.setText(url);
         if (qr != null) {
             try {
-                String content = "http://" + ip + ":" + PushServerService.PORT + "/skill";
-                qr.setImageBitmap(qrBitmap(content, dp(100)));
+                qr.setImageBitmap(qrBitmap(url, dp(100)));
             } catch (Throwable t) {
                 Log.w(TAG, "qr", t);
             }

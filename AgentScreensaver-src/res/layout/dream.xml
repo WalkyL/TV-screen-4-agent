@@ -38,13 +38,13 @@
                 android:orientation="vertical"/>
         </ScrollView>
 
-        <!-- 右下角：时间 + 日期 + 天气（小号） -->
+        <!-- 底部栏：左 = 时间/日期/天气；右 = skill URL（QR 在 URL 上方） -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:orientation="horizontal"
-            android:gravity="end|bottom">
+            android:gravity="start|bottom">
 
             <TextClock
                 android:id="@+id/clock"
@@ -64,16 +64,6 @@
                 android:textSize="20sp"
                 android:textColor="#FF9AA6B8"/>
 
-            <!-- 电视 IP：日期后面，手机 agent 扫码连接 skill 用 -->
-            <TextView
-                android:id="@+id/tv_ip"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:textSize="20sp"
-                android:textColor="#FF80D8FF"
-                android:textStyle="bold"/>
-
             <TextView
                 android:id="@+id/weather"
                 android:layout_width="wrap_content"
@@ -82,15 +72,36 @@
                 android:textSize="20sp"
                 android:textColor="#FF9AA6B8"/>
 
-            <!-- 小 QR 码：编码 skill URL（http://<ip>:8899/skill），手机 agent 扫码即连 -->
-            <ImageView
-                android:id="@+id/qr"
-                android:layout_width="84dp"
-                android:layout_height="84dp"
-                android:layout_marginStart="16dp"
-                android:layout_marginBottom="2dp"
-                android:contentDescription="二维码"
-                android:adjustViewBounds="true"/>
+            <!-- 弹性空间：把右侧列推到最右 -->
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1"/>
+
+            <!-- 右列：QR 在上，skill URL 在下 -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:orientation="vertical"
+                android:gravity="end">
+
+                <ImageView
+                    android:id="@+id/qr"
+                    android:layout_width="84dp"
+                    android:layout_height="84dp"
+                    android:contentDescription="二维码"
+                    android:adjustViewBounds="true"/>
+
+                <TextView
+                    android:id="@+id/tv_skill_url"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:maxLines="1"
+                    android:textSize="15sp"
+                    android:textColor="#FF80D8FF"/>
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </com.agent.screensaver.KeyRoot>
