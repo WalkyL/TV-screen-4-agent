@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -29,6 +30,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import java.net.Inet4Address;
@@ -41,10 +43,11 @@ public class MainActivity extends Activity {
     private static final long CAPTURE_MS = 30000L;   // 唤醒键捕获窗口 30 秒
     private static final int TID = 0x7F0B0001;       // 磁贴标题 TextView 的固定 id
     private static final int SID = 0x7F0B0002;       // 磁贴副标题 TextView 的固定 id
+    private static final int FLAG_ID = 0x7F0B0003;   // 磁贴国旗 FlagView 的固定 id（仅语言磁贴显示）
     private static final int TILE_H = 112;           // 磁贴高度 dp（2 列 × 4 行，接近占满）
 
     private static final String[] TITLES = {
-            "测试推送", "立即开始屏保", "消息容量", "滚动速度",
+            "界面语言", "立即开始屏保", "消息容量", "滚动速度",
             "地点设置", "设置唤醒键", "清除唤醒键", "查看状态"
     };
     // WP8 accent 色板
@@ -134,11 +137,56 @@ public class MainActivity extends Activity {
     }
 
     // ────────── 磁贴动作（按索引）──────────
-    private void onTest() {
-        MsgStore.push(this, "测试",
-                "这是一条测试推送消息 " + new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date()),
-                "", "", "", 0);
-        refresh();
+    /** 界面语言：国旗列表选择（中/英/俄/塞/西/德），存偏好 + 更新磁贴 */
+    private void onLanguage() {
+        final String[] codes = Lang.CODES;
+        final String[] names = Lang.NAMES;
+        final int cur = Lang.idx(Settings.lang(this));
+        ListView lv = new ListView(this);
+        lv.setDividerHeight(0);
+        lv.setAdapter(new BaseAdapter() {
+            @Override public int getCount() { return codes.length; }
+            @Override public Object getItem(int i) { return i; }
+            @Override public long getItemId(int i) { return i; }
+            @Override public View getView(int i, View cv, ViewGroup parent) {
+                LinearLayout row = (LinearLayout) cv;
+                if (row == null) {
+                    row = new LinearLayout(MainActivity.this);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.setPadding(dp(18), dp(14), dp(18), dp(14));
+                    FlagView f = new FlagView(MainActivity.this);
+                    f.setId(0x7F0B0011);
+                    row.addView(f, new LinearLayout.LayoutParams(dp(76), dp(48)));
+                    TextView t = new TextView(MainActivity.this);
+                    t.setId(0x7F0B0012);
+                    t.setTextSize(21);
+                    t.setTextColor(0xFFFFFFFF);
+                    t.setPadding(dp(18), 0, 0, 0);
+                    row.addView(t, new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                }
+                ((FlagView) row.findViewById(0x7F0B0011)).setLang(codes[i]);
+                TextView t = (TextView) row.findViewById(0x7F0B0012);
+                t.setText((i == cur ? "✓  " : "    ") + names[i]);
+                row.setBackgroundColor(i == cur ? 0x2EFFFFFF : Color.TRANSPARENT);
+                return row;
+            }
+        });
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("界面语言（国旗）— 屏保显示语言")
+                .setView(lv)
+                .setNegativeButton("取消", null)
+                .create();
+        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> a, View v, int i, long id) {
+                Settings.setLang(MainActivity.this, codes[i]);
+                refresh();
+                Toast("🌐 界面语言: " + names[i] + "（屏保内数字键 " + (i + 1) + " 同效）");
+                dlg.dismiss();
+            }
+        });
+        dlg.show();
     }
 
     private void onWake() {
@@ -550,10 +598,25 @@ public class MainActivity extends Activity {
                         Gravity.BOTTOM | Gravity.LEFT);
                 lp2.setMargins(dp(14), 0, dp(14), dp(10));
                 tile.addView(sub, lp2);
+                FlagView flag = new FlagView(MainActivity.this);
+                flag.setId(FLAG_ID);
+                FrameLayout.LayoutParams lpf = new FrameLayout.LayoutParams(
+                        dp(96), dp(58), Gravity.TOP | Gravity.RIGHT);
+                lpf.setMargins(0, dp(12), dp(14), 0);
+                tile.addView(flag, lpf);
             } else {
                 tile = (FrameLayout) cv;
                 title = (TextView) tile.findViewById(TID);
                 sub = (TextView) tile.findViewById(SID);
+            }
+
+            // 仅语言磁贴(0)显示国旗，其余隐藏；回收复用需按 pos 重放
+            FlagView flag = (FlagView) tile.findViewById(FLAG_ID);
+            if (pos == 0) {
+                flag.setVisibility(View.VISIBLE);
+                flag.setLang(Settings.lang(MainActivity.this));
+            } else {
+                flag.setVisibility(View.GONE);
             }
 
             // 选中态 = 浮出放大 + 灰色阴影；回收复用按 isSelected 重放
@@ -570,7 +633,7 @@ public class MainActivity extends Activity {
 
     private String subText(int pos) {
         switch (pos) {
-            case 0: return "推一条测试消息";
+            case 0: return Lang.NAMES[Lang.idx(Settings.lang(this))];
             case 1: return "手动进入屏保";
             case 2: return "当前 " + MsgStore.getMax(this) + " 条 · FIFO";
             case 3: return Settings.scrollSpeed(this) + " px/s";
@@ -586,7 +649,7 @@ public class MainActivity extends Activity {
         return new View.OnClickListener() {
             @Override public void onClick(View v) {
                 switch (pos) {
-                    case 0: onTest(); break;
+                    case 0: onLanguage(); break;
                     case 1: onStartDream(); break;
                     case 2: onCapacity(); break;
                     case 3: onSpeed(); break;
