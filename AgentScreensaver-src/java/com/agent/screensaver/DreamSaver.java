@@ -14,6 +14,7 @@ import android.service.dreams.DreamService;
 import android.text.format.DateFormat;
 import android.util.Base64;
 import android.util.Log;
+import android.util.Xml;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.ImageView;
@@ -26,6 +27,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -34,6 +36,8 @@ import java.net.URL;
 import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.List;
+
+import org.xmlpull.v1.XmlPullParser;
 
 /** 组合屏保：消息列表（可滚动）+ 右下角小号时间/日期/天气 */
 public class DreamSaver extends DreamService {
@@ -614,31 +618,14 @@ public class DreamSaver extends DreamService {
         }
         final String cityName = Settings.city(this);
         final double lat = Settings.lat(this), lon = Settings.lon(this);
+        final String tq = Settings.tqCode(cityName);
         new Thread(new Runnable() {
             @Override public void run() {
                 String s = null;
-                try {
-                    // 电视 OpenSSL 过旧，无法握手 HTTPS（Cloudflare 要求 TLS1.2）→ 用纯 HTTP
-                    HttpURLConnection conn = (HttpURLConnection) new URL(
-                            "http://api.open-meteo.com/v1/forecast?latitude=" + lat
-                                    + "&longitude=" + lon + "&current_weather=true").openConnection();
-                    conn.setConnectTimeout(8000);
-                    conn.setReadTimeout(8000);
-                    conn.setRequestProperty("User-Agent", "AgentScreensaver/1.0");
-                    if (conn.getResponseCode() == 200) {
-                        String body = new String(readAll(conn.getInputStream()), "UTF-8");
-                        JSONObject o = new JSONObject(body);
-                        JSONObject cw = o.optJSONObject("current_weather");
-                        if (cw != null) {
-                            double temp = cw.optDouble("temperature", 0);
-                            int wc = cw.optInt("weathercode", 0);
-                            s = cityName + " · " + desc(wc) + " · " + Math.round(temp) + "°C";
-                        }
-                    }
-                    conn.disconnect();
-                } catch (Throwable t) {
-                    Log.w(TAG, "weather", t);
-                }
+                // 优先新浪天气通（乐视自带天气源，实测比 open-meteo 更贴近当地观测）
+                if (tq != null) s = fetchTianqitong(cityName, tq);
+                // 回退 open-meteo（HTTP，电视 OpenSSL 过旧无法握手 TLS1.2）
+                if (s == null) s = fetchOpenMeteo(cityName, lat, lon);
                 if (s != null) {
                     cachedWeather = s;
                     weatherTs = System.currentTimeMillis();
@@ -651,6 +638,113 @@ public class DreamSaver extends DreamService {
                 });
             }
         }).start();
+    }
+
+    /** 新浪天气通：http://forecast.sina.cn/app/update.php?city=<码>，返回 XML；失败返回 null */
+    private static String fetchTianqitong(String cityName, String code) {
+        try {
+            HttpURLConnection conn = (HttpURLConnection) new URL(
+                    "http://forecast.sina.cn/app/update.php?city=" + code).openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setRequestProperty("User-Agent", "Letv X3-40/4.3");
+            int rc = conn.getResponseCode();
+            Log.i(TAG, "tianqitong rc=" + rc + " city=" + code);
+            if (rc != 200) { conn.disconnect(); return null; }
+            String body = new String(readAll(conn.getInputStream()), "UTF-8");
+            conn.disconnect();
+            if (body.indexOf("valid=\"no\"") >= 0) return null;
+            int temp = Integer.MIN_VALUE, feels = Integer.MIN_VALUE, wc = -1;
+            XmlPullParser xp = Xml.newPullParser();
+            xp.setInput(new StringReader(body));
+            int ev;
+            while ((ev = xp.next()) != XmlPullParser.END_DOCUMENT) {
+                if (ev != XmlPullParser.START_TAG) continue;
+                if ("condition".equals(xp.getName())) {
+                    String t = xp.getAttributeValue(null, "temp");
+                    String f = xp.getAttributeValue(null, "feels");
+                    String c = xp.getAttributeValue(null, "code");
+                    if (t != null) temp = Integer.parseInt(t);
+                    if (f != null) feels = Integer.parseInt(f);
+                    if (c != null) wc = Integer.parseInt(c);
+                    break;
+                }
+            }
+            if (temp == Integer.MIN_VALUE) return null;
+            String s = cityName + " · " + (wc >= 0 ? tqDesc(wc) : "—") + " · " + temp + "°C";
+            if (feels != Integer.MIN_VALUE) s += "（体感" + feels + "°）";
+            return s;
+        } catch (Throwable t) {
+            Log.w(TAG, "tianqitong", t);
+            return null;
+        }
+    }
+
+    /** 新浪天气通条件码 → 文字（中国天气网 d1.weather.com.cn 码表；未知保守显示"多云"） */
+    private static String tqDesc(int code) {
+        if (code == 0) return "晴";
+        if (code == 1) return "多云";
+        if (code == 2) return "阴";
+        if (code == 3) return "阵雨";
+        if (code == 4) return "雷阵雨";
+        if (code == 5) return "雨夹雪";
+        if (code == 6) return "小雨";
+        if (code == 7) return "中雨";
+        if (code == 8) return "大雨";
+        if (code == 9) return "暴雨";
+        if (code >= 10 && code <= 11) return "大暴雨";
+        if (code == 12) return "阵雪";
+        if (code == 13) return "小雪";
+        if (code == 14) return "中雪";
+        if (code == 15) return "大雪";
+        if (code == 16) return "暴雪";
+        if (code == 17) return "雾";
+        if (code == 18) return "阴";
+        if (code == 19) return "霾";
+        if (code >= 20 && code <= 24) return "雨";
+        if (code >= 25 && code <= 27) return "雪";
+        if (code == 28) return "浮尘";
+        if (code == 29) return "扬沙";
+        if (code == 30) return "沙尘暴";
+        if (code == 31) return "霾";
+        if (code == 32 || code == 33 || code == 34 || code == 36) return "晴";
+        if (code == 35) return "雨夹雪";
+        if (code == 37 || code == 38) return "雷阵雨";
+        if (code == 39 || code == 40 || code == 45 || code == 47) return "阵雨";
+        if (code == 41) return "大雪";
+        if (code == 42) return "中雪";
+        if (code == 43 || code == 46 || code == 48 || code == 49) return "阵雪";
+        if (code == 44) return "多云";
+        if (code >= 50 && code <= 52) return "雾";
+        if (code >= 53) return "阴";
+        return "多云";
+    }
+
+    /** open-meteo 回退：HTTP + current_weather，返回"城市 · 条件 · 温度°C"；失败返回 null */
+    private static String fetchOpenMeteo(String cityName, double lat, double lon) {
+        try {
+            // 电视 OpenSSL 过旧，无法握手 HTTPS（Cloudflare 要求 TLS1.2）→ 用纯 HTTP
+            HttpURLConnection conn = (HttpURLConnection) new URL(
+                    "http://api.open-meteo.com/v1/forecast?latitude=" + lat
+                            + "&longitude=" + lon + "&current_weather=true").openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setRequestProperty("User-Agent", "AgentScreensaver/1.0");
+            if (conn.getResponseCode() == 200) {
+                String body = new String(readAll(conn.getInputStream()), "UTF-8");
+                JSONObject o = new JSONObject(body);
+                JSONObject cw = o.optJSONObject("current_weather");
+                if (cw != null) {
+                    double temp = cw.optDouble("temperature", 0);
+                    int wc = cw.optInt("weathercode", 0);
+                    return cityName + " · " + desc(wc) + " · " + Math.round(temp) + "°C";
+                }
+            }
+            conn.disconnect();
+        } catch (Throwable t) {
+            Log.w(TAG, "weather", t);
+        }
+        return null;
     }
 
     private static String desc(int code) {

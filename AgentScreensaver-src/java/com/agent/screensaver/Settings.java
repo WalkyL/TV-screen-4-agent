@@ -95,6 +95,33 @@ public class Settings {
                 .apply();
     }
 
+    // 新浪天气通（乐视自带"天气通"天气源）城市码：城市名 → 天气通城市码
+    // 来源：天气通 assets/City.ser；未知城市返回 null（调用方回退 open-meteo）
+    private static final String[][] TQ_CODES = {
+            {"北京","CHXX0008"},{"密云区","CHXX0096"},{"延庆区","WMXX1308"},{"怀柔区","WMXX1303"},
+            {"平谷区","WMXX1305"},{"顺义区","WMXX1306"},{"昌平区","CHXX0012"},{"通州区","WMXX1307"},
+            {"大兴区","CHXX0023"},{"房山区","WMXX1302"},{"门头沟区","WMXX1304"},{"石景山区","WMXX2974"},
+            {"海淀区","WMXX2971"},{"朝阳区","WMXX2972"},{"丰台区","CHXX0027"},{"东城区","CHXX0008"},
+            {"西城区","CHXX0008"},
+            {"上海","CHXX0116"},{"天津","CHXX0133"},{"重庆","CHXX0017"},
+            {"石家庄","CHXX0122"},{"太原","CHXX0129"},{"沈阳","CHXX0119"},{"大连","CHXX0019"},
+            {"哈尔滨","CHXX0046"},{"南京","CHXX0099"},{"苏州","WMXX1007"},{"杭州","CHXX0044"},
+            {"合肥","CHXX0448"},{"福州","CHXX0031"},{"厦门","CHXX0140"},{"南昌","CHXX0097"},
+            {"济南","CHXX0064"},{"青岛","CHXX0110"},{"郑州","CHXX0165"},{"武汉","CHXX0138"},
+            {"长沙","CHXX0013"},{"广州","CHXX0037"},{"深圳","CHXX0120"},{"南宁","CHXX0100"},
+            {"海口","CHXX0502"},{"三亚","CHXX0507"},{"成都","CHXX0016"},{"贵阳","CHXX0039"},
+            {"昆明","CHXX0076"},{"拉萨","CHXX0080"},{"西安","CHXX0141"},{"兰州","CHXX0079"},
+            {"西宁","CHXX0236"},{"银川","CHXX0259"},{"乌鲁木齐","CHXX0135"},{"呼和浩特","CHXX0249"},
+    };
+
+    /** 城市名 → 新浪天气通城市码；未知返回 null（回退 open-meteo） */
+    public static String tqCode(String city) {
+        if (city == null) return null;
+        String c = city.trim();
+        for (String[] e : TQ_CODES) if (e[0].equals(c)) return e[1];
+        return null;
+    }
+
     /** 省/直辖市名列表（两级选择的第 1 级） */
     public static String[] provinces() {
         String[] r = new String[PROVINCES.length];
