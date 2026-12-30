@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
     private static final int TID = 0x7F0B0001;       // 磁贴标题 TextView 的固定 id
     private static final int SID = 0x7F0B0002;       // 磁贴副标题 TextView 的固定 id
     private static final int FLAG_ID = 0x7F0B0003;   // 磁贴国旗 FlagView 的固定 id（仅语言磁贴显示）
-    private static final int TILE_H = 100;           // 磁贴高度 dp（2 列 × 5 行，9 磁贴）
+    private static final int TILE_H = 170;           // 磁贴高度 dp（3 列 × 3 行，9 磁贴一屏放下）
 
     private static final String[] TITLES = {
             "界面语言", "立即开始屏保", "消息容量", "滚动速度",
@@ -371,15 +371,19 @@ public class MainActivity extends Activity {
     private void promptNumber(String title, String msg, int cur, final NumCb cb) {
         final EditText et = new EditText(this);
         et.setInputType(InputType.TYPE_CLASS_NUMBER);
-        et.setText(String.valueOf(cur));
+        // 打开即清空原值：遥控器数字键从空开始输入（不再追加旧值）；当前值在 msg 中提示
+        et.setText("");
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(msg)
                 .setView(et)
                 .setPositiveButton("确定", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
-                        try { cb.onNum(Integer.parseInt(et.getText().toString().trim())); }
-                        catch (Exception e) { Toast("请输入数字"); }
+                        try {
+                            String s = et.getText().toString().trim();
+                            int v = (s.length() == 0) ? cur : Integer.parseInt(s);   // 空=保留当前
+                            cb.onNum(v);
+                        } catch (Exception e) { Toast("请输入数字"); }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -434,11 +438,11 @@ public class MainActivity extends Activity {
         final EditText lat = new EditText(this);
         lat.setHint("纬度（预设城市可留空）");
         lat.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        lat.setText(String.format(java.util.Locale.US, "%.4f", Settings.lat(this)));
+        lat.setText("");   // 打开即清空：数字键从空开始输入
         final EditText lon = new EditText(this);
         lon.setHint("经度（预设城市可留空）");
         lon.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        lon.setText(String.format(java.util.Locale.US, "%.4f", Settings.lon(this)));
+        lon.setText("");   // 打开即清空
 
         box.addView(city);
         box.addView(lat);
