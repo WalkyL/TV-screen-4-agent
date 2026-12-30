@@ -154,10 +154,12 @@ public class DreamSaver extends DreamService {
                     // 左右键：切换幻灯片（多图轮播上一张/下一张）
                     if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) { switchSlide(-1); return true; }
                     if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { switchSlide(1); return true; }
-                    // 停止/暂停键：停止音乐（背景乐/当前张音频）
-                    if (keyCode == KeyEvent.KEYCODE_MEDIA_STOP || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE
-                            || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
-                        stopAudioNow(); return true;
+                    // 停止/暂停键：停止=停音；暂停/播放=切换暂停/恢复
+                    if (keyCode == KeyEvent.KEYCODE_MEDIA_STOP) { stopAudioNow(); return true; }
+                    if (keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE
+                            || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                            || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY) {
+                        toggleAudioPause(); return true;
                     }
                     if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
                             || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || keyCode == KeyEvent.KEYCODE_DEL
@@ -228,6 +230,8 @@ public class DreamSaver extends DreamService {
         main.removeCallbacks(tick);
         stopAutoScroll();
         stopSlideshow();
+        // 屏保退出：同时停止背景乐/独立音频（否则音乐会一直播）
+        PushServerService.requestStopAudio();
         MsgStore.setListener(null);
         super.onDreamingStopped();
     }
@@ -364,6 +368,18 @@ public class DreamSaver extends DreamService {
         PushServerService.requestStopAudio();
         stopSlideMp();
         Log.i(TAG, "stop audio by remote");
+    }
+
+    /** 遥控器暂停键：切换 暂停/恢复（背景乐 + 当前张音频） */
+    private void toggleAudioPause() {
+        PushServerService.togglePauseAudio();
+        if (slideMp != null) {
+            try {
+                if (slideMp.isPlaying()) slideMp.pause();
+                else slideMp.start();
+            } catch (Throwable ignored) {}
+        }
+        Log.i(TAG, "toggle audio pause/resume");
     }
 
     private void playSlideAudio(String src) {

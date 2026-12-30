@@ -554,6 +554,22 @@ public class PushServerService extends Service {
         playing = false;
     }
 
+    /** 暂停/恢复切换（遥控器暂停键）：正在播→暂停；已暂停→继续 */
+    private void togglePause() {
+        if (mp == null) { playing = false; return; }
+        try {
+            if (mp.isPlaying()) { mp.pause(); playing = false; }
+            else { mp.start(); playing = true; }
+            Log.i(TAG, "audio togglePause -> " + (playing ? "playing" : "paused"));
+        } catch (Throwable t) { Log.w(TAG, "togglePause", t); }
+    }
+
+    /** 遥控器暂停键调用的静态切换 */
+    public static void togglePauseAudio() {
+        PushServerService s = sInstance;
+        if (s != null) s.togglePause();
+    }
+
     private void notifyPush(String title, String text) {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);

@@ -50,8 +50,9 @@ description: 推送到乐视电视屏保（AgentScreensaver PushServerService，
 - **背景/轮播**：**最后一条带图消息**成为当前幻灯片；多图（`images` 或 `slides` 长度>1）则每 `interval` ms（默认 8000）切换一张作背景。
 - **遥控器（屏保运行时）**：
   - **◀ ▶（DPAD_LEFT/RIGHT）**：手动切上一张/下一张幻灯片（多图时），并重置轮播定时器；
-  - **⏹ 停止 / ⏸ 暂停（MEDIA_STOP/PAUSE/PLAY_PAUSE）**：停止当前音乐（背景乐 + 当前张音频）；
-  - **▲▼（DPAD_UP/DOWN）**：上下滚动消息；**OK/删除**：删除选中消息；**HOME/BACK**：退出屏保。
+  - **⏸ 暂停 / ▶ 播放（MEDIA_PAUSE/PLAY_PAUSE/PLAY）**：**切换暂停/恢复**当前音乐（背景乐 + 当前张音频），再按一次恢复；
+  - **⏹ 停止（MEDIA_STOP）**：停止当前音乐；
+  - **▲▼（DPAD_UP/DOWN）**：上下滚动消息；**OK/删除**：删除选中消息；**HOME/BACK**：退出屏保（**退出即自动停音乐**）。
 
 ## 消息列表（当前模型）
 
