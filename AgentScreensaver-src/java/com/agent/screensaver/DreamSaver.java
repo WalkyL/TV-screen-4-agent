@@ -61,7 +61,9 @@ public class DreamSaver extends DreamService {
 
     // ---- 多图轮播 + 音频（模式A 背景乐由 PushServerService 播；模式B 每张各自音频由本类播）----
     private static final long SLIDE_INTERVAL = 8000L;   // 默认切换间隔 ms
+    private static final long SLIDE_MAX_MS = 60000L;    // 用户建议①：手动轮播时限 1 分钟后停掉转回消息滚动
     private Runnable slideshowTick;
+    private Runnable slideStopRunnable;   // 轮播时限停止器（建议①）
     private int slideIndex = 0;
     private MediaPlayer slideMp;   // 模式B 当前张音频
     private MsgStore.Msg slideMsg; // 当前幻灯片消息（供左右键换图）
@@ -305,15 +307,13 @@ public class DreamSaver extends DreamService {
         }
     }
 
-    /** 刷新消息列表（全部消息，每条 = 内容 + 时间），背景图取最后一条带图的 */
+    /** 刷新消息列表（全部消息，每条 = 内容 + 时间） */
     private void refresh() {
         if (list == null) return;
         selectedIndex = -1;   // 刷新后清除选中（列表重建）
         list.removeAllViews();
         stopSlideshow();     // 停止旧幻灯片/音频
         List<MsgStore.Msg> msgs = MsgStore.all(this);
-        Bitmap bm = null;
-        MsgStore.Msg slideMsg = null;   // 最后一条带图者生效（背景 + 轮播）
         if (msgs.isEmpty()) {
             String lg = Settings.lang(this);
             addEntry(Lang.emptyMsg(lg) + "\n" + Lang.pushPort(lg) + " " + PushServerService.PORT, "", 0, "");
@@ -331,19 +331,10 @@ public class DreamSaver extends DreamService {
                         v.setBackgroundColor(hasFocus ? 0x40FFFFFF : Color.TRANSPARENT);
                     }
                 });
-                if (m.slides != null && m.slides.size() > 0) {
-                    bm = decode(m.slides.get(0).image);
-                    slideMsg = m;
-                }
             }
         }
-        if (slideMsg != null) {
-            bg.setVisibility(View.VISIBLE);
-            bg.setImageBitmap(bm);
-            startSlideshow(slideMsg);
-        } else {
-            bg.setVisibility(View.GONE);
-        }
+        // 用户建议②：默认不自动开启轮播（仅消息滚动）；上下键选中带图消息时才启动轮播
+        if (bg != null) bg.setVisibility(View.GONE);
         // 刷新后回到顶部并开始自动滚动（内容超高才滚；循环显示全部消息）
         if (scroll != null) {
             scroll.post(new Runnable() {
@@ -394,6 +385,11 @@ public class DreamSaver extends DreamService {
             main.removeCallbacks(slideshowTick);
             final long interval = slideMsg.interval > 0 ? slideMsg.interval : SLIDE_INTERVAL;
             main.postDelayed(slideshowTick, interval);
+        }
+        // 用户手动换图：重置轮播时限（用户仍在交互，不因时限中断）
+        if (slideStopRunnable != null) {
+            main.removeCallbacks(slideStopRunnable);
+            main.postDelayed(slideStopRunnable, SLIDE_MAX_MS);
         }
         Log.i(TAG, "slide manual " + (delta > 0 ? "next" : "prev") + " -> " + slideIndex + "/" + n);
     }
@@ -453,6 +449,7 @@ public class DreamSaver extends DreamService {
 
     private void stopSlideshow() {
         if (slideshowTick != null) { main.removeCallbacks(slideshowTick); slideshowTick = null; }
+        if (slideStopRunnable != null) { main.removeCallbacks(slideStopRunnable); slideStopRunnable = null; }
         stopSlideMp();
         slideMsg = null;
     }
@@ -510,6 +507,41 @@ public class DreamSaver extends DreamService {
             }
         }
         pauseAutoScrollFor(AUTO_MANUAL_PAUSE);
+        onSelectionChanged();   // 用户建议②：选中带图消息才启动轮播
+    }
+
+    /** 用户建议②：选中带图消息才启动轮播（时限停），否则停轮播并隐藏背景 */
+    private void onSelectionChanged() {
+        List<MsgStore.Msg> msgs = MsgStore.all(this);
+        if (selectedIndex >= 0 && selectedIndex < msgs.size()) {
+            MsgStore.Msg m = msgs.get(selectedIndex);
+            if (m != null && m.slides != null && m.slides.size() > 0) {
+                startLimitedSlideshow(m);
+                return;
+            }
+        }
+        stopSlideshow();
+        if (bg != null) bg.setVisibility(View.GONE);
+    }
+
+    /** 用户建议①：启动轮播并设时限 SLIDE_MAX_MS，到点停掉转回消息滚动 */
+    private void startLimitedSlideshow(MsgStore.Msg m) {
+        if (m == null || m.slides == null || m.slides.size() == 0) return;
+        Bitmap b = decode(m.slides.get(0).image);
+        if (b != null && bg != null) {
+            bg.setImageBitmap(b);
+            bg.setVisibility(View.VISIBLE);
+        }
+        startSlideshow(m);
+        main.removeCallbacks(slideStopRunnable);
+        slideStopRunnable = new Runnable() {
+            @Override public void run() {
+                Log.i(TAG, "轮播时限到 -> 停轮播转回消息滚动");
+                stopSlideshow();
+                if (bg != null) bg.setVisibility(View.GONE);
+            }
+        };
+        main.postDelayed(slideStopRunnable, SLIDE_MAX_MS);
     }
 
     /** 直接给指定条目上高亮色（不依赖焦点状态），其余清除 */

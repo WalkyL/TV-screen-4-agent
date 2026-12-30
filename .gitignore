@@ -9,3 +9,5 @@ build-out/
 *.class
 *.dex
 *.wav
+
+mcp/
