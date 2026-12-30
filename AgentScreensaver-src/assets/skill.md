@@ -6,6 +6,8 @@ description: 推送到乐视电视屏保（AgentScreensaver PushServerService，
 # TV 屏保推送（乐视 X3-4011c / 192.168.1.37）
 
 > 💡 **电视 IP 会变（DHCP）**：本机地址以**发现广播返回的 `host`/`push`/`skillUrl` 为准**（服务每 5s 用当前 IP 重新广播，换地址后自动更新）。下文示例中的 `192.168.1.37` 仅作占位，请替换为广播 `host`。
+>
+> 📱 **手机 agent 扫码连接**：屏保右下角日期后显示**电视 IP** + **小 QR 码**（编码 `http://<ip>:8899/skill`）。用手机相机/扫码 app 扫 QR → 打开该 URL 即得本 skill 全文（含全部端点），无需预知 IP。
 
 推送服务运行在电视 `192.168.1.37:8899`，由 `com.agent.screensaver/.PushServerService` 提供。
 

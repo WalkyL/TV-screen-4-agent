@@ -25,7 +25,12 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.URL;
+import java.util.Arrays;
+import java.util.Enumeration;
 import java.util.List;
 
 /** 组合屏保：消息列表（可滚动）+ 右下角小号时间/日期/天气 */
@@ -41,7 +46,8 @@ public class DreamSaver extends DreamService {
     private ScrollView scroll;
     private LinearLayout list;
     private TextClock clock;
-    private TextView date, weather;
+    private TextView date, weather, tvIp;
+    private ImageView qr;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean dreaming = false;
 
@@ -97,6 +103,7 @@ public class DreamSaver extends DreamService {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             updateDate();
+            updateIpQr();   // IP 变化（DHCP）时刷新地址 + QR
             fetchWeather();
             main.postDelayed(this, TICK_MS);
         }
@@ -117,6 +124,8 @@ public class DreamSaver extends DreamService {
         clock = (TextClock) findViewById(R.id.clock);
         date = (TextView) findViewById(R.id.date);
         weather = (TextView) findViewById(R.id.weather);
+        tvIp = (TextView) findViewById(R.id.tv_ip);
+        qr = (ImageView) findViewById(R.id.qr);
 
         // IR 唤醒 + 上下滚动 + HOME/返回退出
         final View.OnKeyListener keyL = new View.OnKeyListener() {
@@ -175,6 +184,7 @@ public class DreamSaver extends DreamService {
 
         refresh();
         updateDate();
+        updateIpQr();
         fetchWeather();
 
         // 队列变更（推送/清空）→ 刷新列表
@@ -397,6 +407,60 @@ public class DreamSaver extends DreamService {
         if (date != null) {
             date.setText(DateFormat.format("yyyy年M月d日 EEEE", System.currentTimeMillis()));
         }
+    }
+
+    /** 刷新电视 IP 文本 + 小 QR 码（编码 skill URL，手机 agent 扫码连接） */
+    private void updateIpQr() {
+        String ip = localIp();
+        if (tvIp != null) tvIp.setText(ip);
+        if (qr != null) {
+            try {
+                String content = "http://" + ip + ":" + PushServerService.PORT + "/skill";
+                qr.setImageBitmap(qrBitmap(content, dp(100)));
+            } catch (Throwable t) {
+                Log.w(TAG, "qr", t);
+            }
+        }
+    }
+
+    /** 本机（电视）非回环 IPv4 地址，同 PushServerService.getLocalIp */
+    private static String localIp() {
+        try {
+            Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
+            while (en.hasMoreElements()) {
+                NetworkInterface n = en.nextElement();
+                if (!n.isUp() || n.isLoopback()) continue;
+                Enumeration<InetAddress> as = n.getInetAddresses();
+                while (as.hasMoreElements()) {
+                    InetAddress a = as.nextElement();
+                    if (!a.isLoopbackAddress() && a instanceof Inet4Address) return a.getHostAddress();
+                }
+            }
+        } catch (Exception ignored) {}
+        return "127.0.0.1";
+    }
+
+    /** 生成 QR 位图（白底黑码 + 2 模块静区），编码 text。 */
+    private static Bitmap qrBitmap(String text, int size) {
+        io.nayuki.qrcodegen.QrCode qr = io.nayuki.qrcodegen.QrCode.encodeText(text, io.nayuki.qrcodegen.QrCode.Ecc.MEDIUM);
+        int n = qr.size;
+        int quiet = 2;
+        int total = n + quiet * 2;
+        int scale = Math.max(2, size / total);
+        int px = total * scale;
+        int[] buf = new int[px * px];
+        Arrays.fill(buf, 0xFFFFFFFF);   // 白底
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                if (qr.getModule(x, y)) {
+                    int x0 = (x + quiet) * scale, y0 = (y + quiet) * scale;
+                    for (int dy = 0; dy < scale; dy++)
+                        for (int dx = 0; dx < scale; dx++)
+                            buf[(y0 + dy) * px + (x0 + dx)] = 0xFF000000;
+                }
+            }
+        }
+        return Bitmap.createBitmap(buf, px, px, Bitmap.Config.ARGB_8888);
     }
 
     private static int parseColor(String hex) {

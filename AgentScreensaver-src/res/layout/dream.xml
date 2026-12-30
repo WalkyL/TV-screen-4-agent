@@ -64,6 +64,16 @@
                 android:textSize="20sp"
                 android:textColor="#FF9AA6B8"/>
 
+            <!-- 电视 IP：日期后面，手机 agent 扫码连接 skill 用 -->
+            <TextView
+                android:id="@+id/tv_ip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:textSize="20sp"
+                android:textColor="#FF80D8FF"
+                android:textStyle="bold"/>
+
             <TextView
                 android:id="@+id/weather"
                 android:layout_width="wrap_content"
@@ -71,6 +81,16 @@
                 android:layout_marginStart="18dp"
                 android:textSize="20sp"
                 android:textColor="#FF9AA6B8"/>
+
+            <!-- 小 QR 码：编码 skill URL（http://<ip>:8899/skill），手机 agent 扫码即连 -->
+            <ImageView
+                android:id="@+id/qr"
+                android:layout_width="84dp"
+                android:layout_height="84dp"
+                android:layout_marginStart="16dp"
+                android:layout_marginBottom="2dp"
+                android:contentDescription="二维码"
+                android:adjustViewBounds="true"/>
         </LinearLayout>
     </LinearLayout>
 </com.agent.screensaver.KeyRoot>
