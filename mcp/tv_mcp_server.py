@@ -12,10 +12,12 @@ tv_mcp_server.py — 轻量 MCP 服务器：乐视电视屏保推送 + DLNA/AirP
 TV 发现/屏保（HTTP 8899，tv-push skill）:
   tv_discover    UDP 8899 发现电视（返回当前 host/push/status/skillUrl 等）
   tv_status      GET /status
-  tv_push        POST /push  （title/text/image(base64)/color/duration）
+  tv_push        POST /push  （title/text/image(base64)/audio(URL或base64 MP3,图+音播放)/color/duration/mode）
   tv_clear       POST /clear
   tv_limit       GET/POST /limit
   tv_skill       GET /skill  （skill 全文）
+  tv_audio       POST /audio （url=http(s) MP3 或 b64=base64 MP3 或 action=stop）
+  tv_audio_status GET /audio （当前是否在播放）
 
 DLNA（UPnP AV，端口 49152）:
   dlna_discover  SSDP 发现 MediaRenderer
@@ -322,17 +324,33 @@ def tool_tv_discover():
 def tool_tv_status():
     return _tv("/status")
 
-def tool_tv_push(title=None, text=None, image=None, color=None, duration=None):
+def tool_tv_push(title=None, text=None, image=None, audio=None, color=None, duration=None, mode=None):
     obj = {}
     if title is not None: obj["title"] = title
     if text is not None: obj["text"] = text
     if image is not None: obj["image"] = image
+    if audio is not None: obj["audio"] = audio
     if color is not None: obj["color"] = color
     if duration is not None: obj["duration"] = duration
+    if mode is not None: obj["mode"] = mode
     st, j = http_json("POST", base_url() + "/push", obj)
     if st >= 300:
         raise RuntimeError("HTTP %d: %s" % (st, j))
     return j
+
+def tool_tv_audio(url=None, b64=None, action=None):
+    """播放/停止 MP3。url=http(s) MP3 或本地文件；b64=base64 MP3；action=stop 停止。"""
+    obj = {}
+    if action is not None: obj["action"] = action
+    if url is not None: obj["url"] = url
+    if b64 is not None: obj["b64"] = b64
+    st, j = http_json("POST", base_url() + "/audio", obj)
+    if st >= 300:
+        raise RuntimeError("HTTP %d: %s" % (st, j))
+    return j
+
+def tool_tv_audio_status():
+    return _tv("/audio")
 
 def tool_tv_clear():
     st, j = http_json("POST", base_url() + "/clear")
@@ -465,12 +483,19 @@ def tool_miracast_check(host=None, adb=None):
 TOOLS = [
     {"name": "tv_discover", "description": "UDP 8899 发现电视（返回当前 host/push/status/skillUrl/city/queue/scrollSpeed）", "inputSchema": {"type": "object", "properties": {}}},
     {"name": "tv_status", "description": "查询电视屏保队列状态（/status）", "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "tv_push", "description": "推送一条消息到屏保队列（追加，默认上限30条FIFO）。image 为 base64 PNG/JPEG 背景图；color 如 #FF9800。", "inputSchema": {"type": "object", "properties": {
+    {"name": "tv_push", "description": "推送一条消息到屏保队列（追加，默认上限30条FIFO）。image 为 base64 PNG/JPEG 背景图；audio 为 MP3 URL 或 base64（图+音播放，收到即播）；color 如 #FF9800。", "inputSchema": {"type": "object", "properties": {
         "title": {"type": "string", "description": "标题（默认 通知）"},
         "text": {"type": "string", "description": "主消息文本，支持真实换行"},
         "image": {"type": "string", "description": "base64 编码的 PNG/JPEG 背景图"},
+        "audio": {"type": "string", "description": "MP3：http(s) URL 或 base64 编码的 MP3 字节（图+音播放，推送即播）"},
         "color": {"type": "string", "description": "文字颜色 #RRGGBB"},
-        "duration": {"type": "integer", "description": "已废弃，忽略"}}, "required": []}},
+        "duration": {"type": "integer", "description": "已废弃，忽略"},
+        "mode": {"type": "string", "enum": ["append", "replace"], "description": "append(默认) | replace(清空后推送)"}}, "required": []}},
+    {"name": "tv_audio", "description": "播放/停止 MP3（url=http(s) MP3 或本地文件，b64=base64 MP3，action=stop 停止）", "inputSchema": {"type": "object", "properties": {
+        "url": {"type": "string", "description": "MP3 http(s) URL 或电视本地文件路径"},
+        "b64": {"type": "string", "description": "base64 编码的 MP3 字节"},
+        "action": {"type": "string", "enum": ["play", "stop"]}}}},
+    {"name": "tv_audio_status", "description": "查询当前是否在播放（/audio GET）", "inputSchema": {"type": "object", "properties": {}}},
     {"name": "tv_clear", "description": "清空屏保消息队列", "inputSchema": {"type": "object", "properties": {}}},
     {"name": "tv_limit", "description": "查询(max省略)或设置队列上限(1-200)", "inputSchema": {"type": "object", "properties": {"max": {"type": "integer", "minimum": 1, "maximum": 200}}}},
     {"name": "tv_skill", "description": "获取 tv-push skill 全文（GET /skill）", "inputSchema": {"type": "object", "properties": {}}},
@@ -492,9 +517,11 @@ def call_tool(name, args):
     args = args or {}
     fn = {
         "tv_discover": tool_tv_discover, "tv_status": tool_tv_status,
-        "tv_push": lambda: tool_tv_push(**{k: args.get(k) for k in ("title", "text", "image", "color", "duration") if k in args}),
+        "tv_push": lambda: tool_tv_push(**{k: args.get(k) for k in ("title", "text", "image", "audio", "color", "duration", "mode") if k in args}),
         "tv_clear": tool_tv_clear, "tv_limit": lambda: tool_tv_limit(args.get("max")),
         "tv_skill": tool_tv_skill,
+        "tv_audio": lambda: tool_tv_audio(args.get("url"), args.get("b64"), args.get("action")),
+        "tv_audio_status": tool_tv_audio_status,
         "dlna_discover": tool_dlna_discover, "dlna_state": tool_dlna_state,
         "dlna_cast": lambda: tool_dlna_cast(**{k: args.get(k) for k in ("url", "local_path", "title", "kind") if k in args}),
         "dlna_play": tool_dlna_play, "dlna_pause": tool_dlna_pause, "dlna_stop": tool_dlna_stop,

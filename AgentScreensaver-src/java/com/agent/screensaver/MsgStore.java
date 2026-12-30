@@ -17,6 +17,7 @@ public class MsgStore {
     public static final String K_TITLE = "title";      // legacy single (backward compat)
     public static final String K_TEXT = "text";
     public static final String K_IMAGE = "image_b64";
+    public static final String K_AUDIO = "audio";      // MP3：http URL 或 base64（base64 由屏保解码到缓存文件播放）
     public static final String K_TS = "ts";
     public static final String K_MAX = "max_queue";    // 可设置的消息上限
     public static final int DEFAULT_MAX_QUEUE = 30;    // 默认上限 30 条
@@ -39,9 +40,10 @@ public class MsgStore {
     /** 一条队列消息 */
     public static class Msg {
         public final String title, text, image, color, code;
+        public final String audio;
         public final long ts, dur;
-        public Msg(String title, String text, String image, String color, long ts, long dur, String code) {
-            this.title = title; this.text = text; this.image = image;
+        public Msg(String title, String text, String image, String audio, String color, long ts, long dur, String code) {
+            this.title = title; this.text = text; this.image = image; this.audio = audio;
             this.color = color; this.ts = ts; this.dur = dur; this.code = code;
         }
     }
@@ -57,15 +59,16 @@ public class MsgStore {
         String title = o.optString("title", "通知");
         String text = o.optString("text", "");
         String image = o.optString("image", "");
+        String audio = o.optString("audio", "");
         String color = o.optString("color", "");
         String code = o.optString("code", "");
         long ts = o.optLong("ts", 0);
         long dur = o.optLong("dur", 0);
-        return new Msg(title, text, image, color, ts, dur, code);
+        return new Msg(title, text, image, audio, color, ts, dur, code);
     }
 
-    /** 追加一条消息到队列（durMs<=0 用屏保默认轮播时长；color 为空则用默认白色）；返回本条 4 位代码 */
-    public static synchronized String push(Context c, String title, String text, String imageB64, String color, long durMs) {
+    /** 追加一条消息到队列（durMs<=0 用屏保默认轮播时长；color 为空则用默认白色）；audio 为 MP3 URL 或 base64；返回本条 4 位代码 */
+    public static synchronized String push(Context c, String title, String text, String imageB64, String audio, String color, long durMs) {
         JSONArray q = queue(c);
         JSONObject m = new JSONObject();
         try {
@@ -73,6 +76,7 @@ public class MsgStore {
             m.put("title", title == null ? "通知" : title);
             m.put("text", text == null ? "" : text);
             m.put("image", imageB64 == null ? "" : imageB64);
+            m.put("audio", audio == null ? "" : audio);
             m.put("color", color == null ? "" : color);
             m.put("code", code);
             m.put("ts", System.currentTimeMillis());

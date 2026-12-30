@@ -6,9 +6,12 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.graphics.PixelFormat;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -18,6 +21,8 @@ import android.widget.TextView;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -43,6 +48,9 @@ public class PushServerService extends Service {
     private WindowManager wm;
     private TextView overlayView;
     private final Handler main = new Handler(Looper.getMainLooper());
+    /** 图+MP3 播放：MP3 为 http URL 或 base64（base64 解码到缓存文件播放），一次推送播一次 */
+    private MediaPlayer mp;
+    private volatile boolean playing = false;
 
     /** skill 文本：优先电视上可更新的外部副本（/data/data/.../files/skill.md），回退 APK assets 内置副本 */
     private String skillText() {
@@ -320,14 +328,16 @@ public class PushServerService extends Service {
                 String title = o.optString("title", "通知");
                 String text = o.optString("text", "");
                 String image = o.optString("image", "");
+                String audio = o.optString("audio", "");   // 图+MP3：MP3 URL 或 base64（可选）
                 String mode = o.optString("mode", "append");   // append(默认) | replace(清空后推送)
                 String color = o.optString("color", "");       // 消息文字颜色，如 "#FF5722"（可选）
                 long dur = o.optLong("duration", 0);           // 本条轮播时长 ms，<=0 用默认
                 if ("replace".equals(mode)) MsgStore.clear(this);
-                String code = MsgStore.push(this, title, text, image, color, dur);
+                String code = MsgStore.push(this, title, text, image, audio, color, dur);
+                if (audio != null && audio.length() > 0) playAudio(audio);
                 updateOverlay();
                 notifyPush(title, text);
-                Log.i(TAG, "push[" + mode + "]: " + title + " / " + text + " q=" + MsgStore.size(this) + " code=" + code);
+                Log.i(TAG, "push[" + mode + "]: " + title + " / " + text + " q=" + MsgStore.size(this) + " code=" + code + " audio=" + (audio != null && audio.length() > 0));
                 return "{\"ok\":true,\"ts\":" + System.currentTimeMillis()
                         + ",\"queue\":" + MsgStore.size(this)
                         + ",\"code\":" + JSONObject.quote(code) + "}";
@@ -384,7 +394,33 @@ public class PushServerService extends Service {
                         + ",\"wakeKeyName\":" + JSONObject.quote(wk != 0 ? WakeKey.name(wk) : "")
                         + ",\"scrollSpeed\":" + Settings.scrollSpeed(this)
                         + ",\"city\":" + JSONObject.quote(Settings.city(this))
+                        + ",\"playing\":" + playing
                         + ",\"time\":" + System.currentTimeMillis() + "}";
+            }
+            if (path.startsWith("/audio")) {
+                if ("POST".equals(method)) {
+                    JSONObject o = new JSONObject(body.length() == 0 ? "{}" : body);
+                    String action = o.optString("action", "play");
+                    if ("stop".equals(action)) {
+                        stopAudio();
+                        return "{\"ok\":true,\"playing\":false}";
+                    }
+                    String src = o.optString("url", "");
+                    if (src.length() == 0) src = o.optString("b64", "");
+                    if (src.length() == 0) {
+                        int q2 = path.indexOf('?');
+                        if (q2 >= 0) {
+                            for (String kv : path.substring(q2 + 1).split("&")) {
+                                String[] p = kv.split("=");
+                                if (p.length == 2 && "url".equals(p[0])) src = p[1];
+                            }
+                        }
+                    }
+                    if (src.length() == 0) return "{\"ok\":false,\"err\":\"need url|b64\"}";
+                    playAudio(src);
+                    return "{\"ok\":true,\"playing\":true}";
+                }
+                return "{\"ok\":true,\"playing\":" + playing + "}";
             }
             if (path.startsWith("/skill")) {
                 return skillText();
@@ -418,6 +454,55 @@ public class PushServerService extends Service {
         }
     }
 
+    /** 播放 MP3：src 为 http(s) URL、本地文件路径、或 base64（解码到缓存文件播放）。一次推送播放一次，新播放替换旧的。 */
+    private void playAudio(String src) {
+        try {
+            stopAudio();
+            if (src == null || src.length() == 0) return;
+            MediaPlayer p = new MediaPlayer();
+            p.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            if (src.startsWith("http")) {
+                p.setDataSource(src);
+            } else if (new File(src).exists()) {
+                p.setDataSource(src);
+            } else {
+                byte[] d = Base64.decode(src, Base64.DEFAULT);
+                File f = new File(getCacheDir(), "push_audio.mp3");
+                FileOutputStream fo = new FileOutputStream(f);
+                fo.write(d);
+                fo.close();
+                p.setDataSource(f.getAbsolutePath());
+            }
+            p.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+                public void onPrepared(MediaPlayer mp) { try { mp.start(); } catch (Exception ignored) {} }
+            });
+            p.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                public void onCompletion(MediaPlayer mp) { playing = false; }
+            });
+            p.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                public boolean onError(MediaPlayer mp, int what, int extra) {
+                    Log.w(TAG, "mp error what=" + what + " extra=" + extra);
+                    playing = false;
+                    return true;
+                }
+            });
+            p.prepareAsync();
+            mp = p;
+            playing = true;
+            Log.i(TAG, "audio play: " + (src.startsWith("http") ? src : (src.length() > 32 ? src.substring(0, 32) + "…" : src)));
+        } catch (Throwable t) {
+            Log.w(TAG, "playAudio", t);
+            playing = false;
+        }
+    }
+
+    private void stopAudio() {
+        try {
+            if (mp != null) { mp.stop(); mp.release(); mp = null; }
+        } catch (Throwable t) { Log.w(TAG, "stopAudio", t); }
+        playing = false;
+    }
+
     private void notifyPush(String title, String text) {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -440,6 +525,7 @@ public class PushServerService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        stopAudio();
         try { if (server != null) server.close(); } catch (Exception ignored) {}
         try { if (overlayView != null && wm != null) wm.removeView(overlayView); } catch (Exception ignored) {}
         super.onDestroy();

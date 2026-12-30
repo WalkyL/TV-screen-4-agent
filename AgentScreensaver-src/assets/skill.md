@@ -18,22 +18,25 @@ description: 推送到乐视电视屏保（AgentScreensaver PushServerService，
 | POST | `/push` | **追加**一条消息到队列（JSON body；`color` 可自定义文字颜色） |
 | POST | `/clear` | 清空整个消息队列 |
 | GET/POST | `/limit` | 查询/设置消息上限（`max=1..200`，默认 **30**，FIFO 丢最旧） |
-| GET  | `/status` | 查询队列大小 / 当前消息 / 唤醒键（`wakeKey`）/ 上限（`max`）/ 滚动速度（`scrollSpeed`）/ 城市（`city`） |
+| GET  | `/status` | 查询队列大小 / 当前消息 / 唤醒键（`wakeKey`）/ 上限（`max`）/ 滚动速度（`scrollSpeed`）/ 城市（`city`）/ 是否在播放 MP3（`playing`） |
+| GET/POST | `/audio` | **图+MP3 播放**：POST `{"url":"http(s)://...mp3"}` 或 `{"b64":"<base64 MP3>"}` 播放；POST `{"action":"stop"}` 停止；GET 查询 `{"playing":bool}` |
 | GET  | `/skill` | 返回本 **skill 全文**（`text/plain; charset=utf-8`，电视上可更新，见「局域网自动发现」） |
 
 ## `/push` 请求体（JSON）
 
-**精确格式**：`{"title":"...","text":"...","image":"<base64>","color":"#RRGGBB","duration":8000}`（`title/text/image/color/duration` 都可选）。
+**精确格式**：`{"title":"...","text":"...","image":"<base64>","audio":"<MP3 URL 或 base64>","color":"#RRGGBB","duration":8000}`（全部字段可选）。
 
 | 字段 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
 | `title` | string | 否 | `"通知"` | 标题（列表模式下仅入队，不单独显示） |
 | `text` | string | 否 | `""` | 主消息文本（大字，**支持真实 `\n` 换行**，自动换行） |
 | `image` | string | 否 | `""` | **Base64 编码的 PNG/JPEG**，作为屏保**背景图**；空串则无背景（**最后一条带图者**生效） |
+| `audio` | string | 否 | `""` | **MP3 音源**（图+音播放）：`http(s)://...mp3` URL、电视本地文件路径、或 **Base64 编码的 MP3**；**收到即播放一次**，新推送替换旧的 |
 | `color` | string | 否 | `""`（白色） | 本条**文字颜色**，如 `"#FF9800"`/`"#00BCD4"`；非法值回退白色 |
 | `duration` | number | 否 | `0` | 已废弃（列表模式忽略；所有消息同屏纵向排列） |
 
 > ⚠️ `image` 是 **Base64 字符串**（`MsgStore` 存 `image_b64`），`DreamSaver` 用 `BitmapFactory.decodeByteArray` 解码。
+> ⚠️ `audio` 是 MP3 的 http URL、本地文件路径、或 Base64 字符串；base64 会解码到缓存文件再播（`MediaPlayer`，流式支持 http）。一次推送播一次，新推送自动替换旧的；`POST /audio {"action":"stop"}` 可停止。
 > ⚠️ JSON 里的换行用**真实 `\n`**（`[IO.File]::WriteAllText` 写文件），勿用 PowerShell 单引号里的 backtick-n（会成字面 `` `n ``）。
 
 ## 消息列表（当前模型）
@@ -56,6 +59,7 @@ description: 推送到乐视电视屏保（AgentScreensaver PushServerService，
 |---|---|---|
 | `text` | 建议 ≤200 字符 | 多行自动换行；超长会超出屏幕（可上下滚动） |
 | `image` | **建议原图 ≤1080p、文件 ≤1–2MB** | base64 后约 +33%；1920×1080 ARGB≈8.3MB 安全，超大图/超大 body 有 OOM 风险（电视仅 1.5GB RAM） |
+| `audio` | **建议 ≤5MB、时长 ≤60s** | base64 后约 +33%；`MediaPlayer` 流式/缓存播放，超长持续占用播放器，新推送自动替换 |
 | body 总大小 | **实践建议 ≤10MB**（无硬性上限） | `PushServerService` 按 `Content-Length` 分配 `byte[]`，无上限检查；超大体会 OOM |
 | 队列上限 | **默认 30 条**（可设 1–200，`POST /limit?max=N`） | 超出**丢最旧**（FIFO）；设置时立即裁剪 |
 | `color` | 任意 hex | `Color.parseColor`；非法回退白 |
@@ -80,6 +84,16 @@ base64 -w0 photo.png > /tmp/pb64
 echo "{\"title\":\"相册\",\"text\":\"\",\"image\":\"$(cat /tmp/pb64)\"}" > /tmp/pimg.json
 curl -X POST http://192.168.1.37:8899/push --data-binary @/tmp/pimg.json
 
+# 图+MP3（图片+音频一起推：显示背景图 + 播放 MP3，收到即播一次）
+base64 -w0 photo.png > /tmp/pb64
+base64 -w0 song.mp3 > /tmp/ab64
+echo "{\"title\":\"图音\",\"text\":\"看图听歌\",\"image\":\"$(cat /tmp/pb64)\",\"audio\":\"$(cat /tmp/ab64)\"}" > /tmp/pa.json
+curl -X POST http://192.168.1.37:8899/push --data-binary @/tmp/pa.json
+# 或 audio 用 http URL（电视直连同网段/公网）：
+echo '{"text":"看图听歌","audio":"http://192.168.1.37:8899/..."}' > /tmp/pau.json
+curl -X POST http://192.168.1.37:8899/push --data-binary @/tmp/pau.json
+# 停止播放：curl -X POST http://192.168.1.37:8899/audio --data '{"action":"stop"}'
+
 # 查询 / 清空
 curl http://192.168.1.37:8899/status
 curl -X POST http://192.168.1.37:8899/clear
@@ -88,7 +102,7 @@ curl -X POST http://192.168.1.37:8899/clear
 ## 响应
 
 - `/push` 成功：`{"ok":true,"ts":<毫秒>,"queue":<条数>}`
-- `/status`：`{"ok":true,"port":8899,"queue":<条数>,"index":0,"title":"...","text":"...","ts":<毫秒>,"wakeKey":<键码>,"wakeKeyName":"...","scrollSpeed":<40>,"city":"...","time":<毫秒>}`
+- `/status`：`{"ok":true,"port":8899,"queue":<条数>,"index":0,"title":"...","text":"...","ts":<毫秒>,"wakeKey":<键码>,"wakeKeyName":"...","scrollSpeed":<40>,"city":"...","playing":<bool>,"time":<毫秒>}`
 - `/clear` 成功：`{"ok":true,"queue":0}`
 - 失败：`{"ok":false,"err":"..."}`
 

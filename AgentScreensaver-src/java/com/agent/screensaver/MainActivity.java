@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
     private void onTest() {
         MsgStore.push(this, "测试",
                 "这是一条测试推送消息 " + new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date()),
-                "", "", 0);
+                "", "", "", 0);
         refresh();
     }
 
