@@ -8,3 +8,4 @@ build-out/
 # 临时
 *.class
 *.dex
+*.wav
