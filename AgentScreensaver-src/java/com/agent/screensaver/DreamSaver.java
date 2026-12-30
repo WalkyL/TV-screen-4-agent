@@ -124,6 +124,28 @@ public class DreamSaver extends DreamService {
         }
     };
 
+    /** 熄屏延迟：屏保显示 N 分钟后 finish()，释放 dream 窗口 → 系统按超时真正熄屏 */
+    private final Runnable sleepRunnable = new Runnable() {
+        @Override public void run() {
+            Log.i(TAG, "熄屏延迟到 -> finish() 让系统睡屏");
+            try { finish(); } catch (Throwable t) { Log.e(TAG, "finish", t); }
+        }
+    };
+
+    /** 重置熄屏计时：任何按键交互或屏保启动都重新计 N 分钟。
+     *  延迟取 max(N 分钟, 系统熄屏超时)：若 N 短于超时，屏保 finish 后系统空闲
+     *  仍未达超时 → 不睡屏并重新触发屏保（死循环），故以超时为下限。 */
+    private void resetSleepTimer() {
+        main.removeCallbacks(sleepRunnable);
+        long delay = Settings.sleepMin(this) * 60000L;
+        try {
+            int to = android.provider.Settings.System.getInt(getContentResolver(),
+                    android.provider.Settings.System.SCREEN_OFF_TIMEOUT, 240000);
+            if (to > delay) delay = to;
+        } catch (Throwable ignored) {}
+        main.postDelayed(sleepRunnable, delay);
+    }
+
     @Override
     public void onAttachedToWindow() {
         super.onAttachedToWindow();
@@ -149,6 +171,7 @@ public class DreamSaver extends DreamService {
                 Log.i(TAG, "key=" + keyCode + " act=" + event.getAction()
                         + " selected=" + selectedIndex + " count=" + (list != null ? list.getChildCount() : -1));
                 if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    resetSleepTimer();   // 任意按键交互 → 重新计 N 分钟熄屏
                     // HOME/BACK 放行：让系统退出屏保回桌面（否则被下面消费，用户会被困在屏保）
                     if (keyCode == KeyEvent.KEYCODE_HOME || keyCode == KeyEvent.KEYCODE_BACK) {
                         Log.i(TAG, "key " + keyCode + " -> 放行退出屏保");
@@ -231,12 +254,14 @@ public class DreamSaver extends DreamService {
         refresh();
         main.removeCallbacks(tick);
         main.postDelayed(tick, TICK_MS);
+        resetSleepTimer();   // 屏保开始计 N 分钟 → 熄屏
     }
 
     @Override
     public void onDreamingStopped() {
         dreaming = false;
         main.removeCallbacks(tick);
+        main.removeCallbacks(sleepRunnable);   // 退出屏保即取消熄屏计时
         stopAutoScroll();
         stopSlideshow();
         // 屏保退出：同时停止背景乐/独立音频（否则音乐会一直播）

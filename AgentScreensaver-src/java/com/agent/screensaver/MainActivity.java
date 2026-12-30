@@ -44,16 +44,17 @@ public class MainActivity extends Activity {
     private static final int TID = 0x7F0B0001;       // 磁贴标题 TextView 的固定 id
     private static final int SID = 0x7F0B0002;       // 磁贴副标题 TextView 的固定 id
     private static final int FLAG_ID = 0x7F0B0003;   // 磁贴国旗 FlagView 的固定 id（仅语言磁贴显示）
-    private static final int TILE_H = 112;           // 磁贴高度 dp（2 列 × 4 行，接近占满）
+    private static final int TILE_H = 100;           // 磁贴高度 dp（2 列 × 5 行，9 磁贴）
 
     private static final String[] TITLES = {
             "界面语言", "立即开始屏保", "消息容量", "滚动速度",
-            "地点设置", "设置唤醒键", "清除唤醒键", "查看状态"
+            "地点设置", "设置唤醒键", "清除唤醒键", "查看状态", "熄屏延迟"
     };
     // WP8 accent 色板
     private static final int[] COLORS = {
             0xFFD24726, 0xFF68217A, 0xFF1BA1E2, 0xFF00B294,
-            0xFF008A00, 0xFFE3008C, 0xFFA20025, 0xFF555555
+            0xFF008A00, 0xFFE3008C, 0xFFA20025, 0xFF555555,
+            0xFF825A2C
     };
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -224,6 +225,19 @@ public class MainActivity extends Activity {
                         Settings.setScrollSpeed(MainActivity.this, n);
                         refresh();
                         Toast("✅ 滚动速度设为 " + Settings.scrollSpeed(MainActivity.this) + " px/s");
+                    }
+                });
+    }
+
+    /** 熄屏延迟：屏保显示 N 分钟后自动熄屏（finish → 系统睡屏） */
+    private void onSleepDelay() {
+        promptNumber("设置熄屏延迟（分钟，1–120）",
+                "屏保显示 N 分钟后自动熄屏（当前: " + Settings.sleepMin(this) + " 分钟）",
+                Settings.sleepMin(this), new NumCb() {
+                    @Override public void onNum(int n) {
+                        Settings.setSleepMin(MainActivity.this, n);
+                        refresh();
+                        Toast("✅ 屏保 " + Settings.sleepMin(MainActivity.this) + " 分钟后熄屏");
                     }
                 });
     }
@@ -641,6 +655,7 @@ public class MainActivity extends Activity {
             case 5: return "当前: " + WakeKey.display(this);
             case 6: return "恢复任意键唤醒";
             case 7: return "状态 + 推送方法";
+            case 8: return Settings.sleepMin(this) + " 分钟（屏保后）";
         }
         return "";
     }
@@ -657,6 +672,7 @@ public class MainActivity extends Activity {
                     case 5: onWake(); break;
                     case 6: onWakeClear(); break;
                     case 7: onHelp(); break;
+                    case 8: onSleepDelay(); break;
                 }
             }
         };

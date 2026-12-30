@@ -11,8 +11,10 @@ public class Settings {
     public static final String K_LAT = "lat";
     public static final String K_LON = "lon";
     public static final String K_LANG = "lang";
+    public static final String K_SLEEP_MIN = "sleep_min";   // 屏保显示 N 分钟后熄屏
 
     public static final int DEFAULT_SPEED = 40;              // px/s
+    public static final int DEFAULT_SLEEP_MIN = 30;          // 屏保 30 分钟后熄屏
     public static final String DEFAULT_CITY = "北京";
     public static final double DEFAULT_LAT = 39.9042, DEFAULT_LON = 116.4074;
 
@@ -79,6 +81,19 @@ public class Settings {
         if (speed < 10) speed = 10;
         if (speed > 200) speed = 200;
         pref(c).edit().putInt(K_SPEED, speed).apply();
+    }
+
+    /** 屏保显示 N 分钟后熄屏（1–120 分钟） */
+    public static int sleepMin(Context c) {
+        int s = pref(c).getInt(K_SLEEP_MIN, DEFAULT_SLEEP_MIN);
+        if (s < 1) s = 1;
+        if (s > 120) s = 120;
+        return s;
+    }
+    public static void setSleepMin(Context c, int min) {
+        if (min < 1) min = 1;
+        if (min > 120) min = 120;
+        pref(c).edit().putInt(K_SLEEP_MIN, min).apply();
     }
 
     public static String city(Context c) { return pref(c).getString(K_CITY, DEFAULT_CITY); }
