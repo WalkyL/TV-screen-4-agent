@@ -86,26 +86,46 @@
                 android:orientation="vertical"
                 android:gravity="end">
 
-                <!-- 横向：唤醒提示在 QR 左边（右对齐 → QR 不动，提示在其左） -->
+                <!-- 横向：唤醒提示列在 QR 左边；列高=QR 高，图标贴顶（=QR 上沿）、
+                     唤醒贴底（=QR 下沿） -->
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:gravity="end|center_vertical">
+                    android:gravity="end|top">
 
-                    <TextView
-                        android:id="@+id/wake_hint"
+                    <!-- 竖排：上=发射图标（小、贴顶），下=唤醒（贴底） -->
+                    <LinearLayout
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="12dp"
-                        android:maxLines="1"
-                        android:gravity="center_vertical"
-                        android:drawableStart="@drawable/wake_icon"
-                        android:drawablePadding="6dp"
-                        android:textSize="14sp"
-                        android:textColor="#99FFFFFF"
-                        android:visibility="gone"
-                        android:text="唤醒"/>
+                        android:layout_height="84dp"
+                        android:orientation="vertical"
+                        android:gravity="center_horizontal">
+
+                        <ImageView
+                            android:id="@+id/wake_icon"
+                            android:layout_width="14dp"
+                            android:layout_height="14dp"
+                            android:src="@drawable/wake_icon_up"
+                            android:scaleType="fitStart"
+                            android:contentDescription="发射"
+                            android:visibility="gone"/>
+
+                        <!-- 弹性空间：把唤醒推到列底 -->
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"/>
+
+                        <TextView
+                            android:id="@+id/wake_hint"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:textSize="14sp"
+                            android:textColor="#99FFFFFF"
+                            android:visibility="gone"
+                            android:text="唤醒"/>
+                    </LinearLayout>
 
                     <ImageView
                         android:id="@+id/qr"

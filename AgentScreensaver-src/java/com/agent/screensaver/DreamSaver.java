@@ -60,9 +60,11 @@ public class DreamSaver extends DreamService {
     private TextView date, weather, skillUrlTv;
     private ImageView qr;
     private TextView wakeHint;
+    private ImageView wakeIcon;
     private final Runnable hideWakeHint = new Runnable() {
         @Override public void run() {
             if (wakeHint != null) wakeHint.setVisibility(View.GONE);
+            if (wakeIcon != null) wakeIcon.setVisibility(View.GONE);
         }
     };
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -156,6 +158,7 @@ public class DreamSaver extends DreamService {
                 if (skillUrlTv != null) skillUrlTv.setVisibility(View.INVISIBLE);
                 if (qr != null) qr.setVisibility(View.INVISIBLE);
                 if (wakeHint != null) wakeHint.setVisibility(View.GONE);
+                if (wakeIcon != null) wakeIcon.setVisibility(View.GONE);
                 View root = findViewById(R.id.root);
                 if (root != null) root.setBackgroundColor(Color.BLACK);
                 if (bg != null) bg.setImageBitmap(null);
@@ -201,11 +204,7 @@ public class DreamSaver extends DreamService {
         skillUrlTv = (TextView) findViewById(R.id.tv_skill_url);
         qr = (ImageView) findViewById(R.id.qr);
         wakeHint = (TextView) findViewById(R.id.wake_hint);
-        // 发射图标：PNG 是 96px 默认密度，缩小到 16dp 与文字匹配
-        try {
-            android.graphics.drawable.Drawable[] ds = wakeHint.getCompoundDrawables();
-            if (ds != null && ds[0] != null) ds[0].setBounds(0, 0, dp(16), dp(16));
-        } catch (Throwable t) { Log.e(TAG, "wakeHint icon size", t); }
+        wakeIcon = (ImageView) findViewById(R.id.wake_icon);
 
         // IR 唤醒 + 上下滚动 + HOME/返回退出
         final View.OnKeyListener keyL = new View.OnKeyListener() {
@@ -401,11 +400,12 @@ public class DreamSaver extends DreamService {
         }
     }
 
-    /** 在 QR 码左边短暂显示"已唤醒"提示（唤醒键按下时），3 秒后自动隐藏。 */
+    /** 在 QR 码左边短暂显示"发射图标 + 唤醒"提示（唤醒键按下时），3 秒后自动隐藏。 */
     private void showWakeHint() {
         if (wakeHint == null) return;
         try {
             main.removeCallbacks(hideWakeHint);
+            if (wakeIcon != null) wakeIcon.setVisibility(View.VISIBLE);
             wakeHint.setVisibility(View.VISIBLE);
             main.postDelayed(hideWakeHint, 3000L);
         } catch (Throwable t) { Log.e(TAG, "showWakeHint", t); }
