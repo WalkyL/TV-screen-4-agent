@@ -75,12 +75,20 @@ public class DreamSaver extends DreamService {
 
     // ---- 多图轮播 + 音频（模式A 背景乐由 PushServerService 播；模式B 每张各自音频由本类播）----
     private static final long SLIDE_INTERVAL = 8000L;   // 默认切换间隔 ms
-    private static final long SLIDE_MAX_MS = 60000L;    // 用户建议①：手动轮播时限 1 分钟后停掉转回消息滚动
     private Runnable slideshowTick;
-    private Runnable slideStopRunnable;   // 轮播时限停止器（建议①）
     private int slideIndex = 0;
     private MediaPlayer slideMp;   // 模式B 当前张音频
     private MsgStore.Msg slideMsg; // 当前幻灯片消息（供左右键换图）
+    private boolean slideAudioStopped = false;   // 本轮轮播音频已停（时限到 / 遥控器停止）
+    /** 轮播音频时限：到点只停音频（模式A 背景乐 + 模式B 当前张），图片轮播继续 */
+    private final Runnable slideAudioStopRunnable = new Runnable() {
+        @Override public void run() {
+            slideAudioStopped = true;
+            stopSlideMp();
+            PushServerService.requestStopAudio();
+            Log.i(TAG, "轮播音频时限到 -> 停音频（图片继续轮播）");
+        }
+    };
 
     // ---- 自动滚动：慢速连续滚动，到底后暂停并回到顶部循环 ----
     private static final int AUTO_STEP = 2;             // 每 tick 滚动像素
@@ -456,8 +464,13 @@ public class DreamSaver extends DreamService {
         if (m == null || m.slides == null || m.slides.size() == 0) return;
         slideMsg = m;
         slideIndex = 0;
-        // 模式A：bgm 已由 PushServerService 循环播（不在此控制）；模式B：播当前张音频
-        if (m.bgm == null || m.bgm.length() == 0) playSlideAudio(m.slides.get(0).audio);
+        slideAudioStopped = false;
+        // 重新选中/换到另一条轮播消息：先清掉上一条消息留下的轮播定时器，避免多条链并行
+        if (slideshowTick != null) { main.removeCallbacks(slideshowTick); slideshowTick = null; }
+        // 模式A（images+audio）：选中即从头循环播背景乐，时限到由 armSlideAudioStop 停；
+        // 模式B（slides 每张各自音频）：先停掉可能残留的背景乐，再播当前张音频
+        if (m.bgm != null && m.bgm.length() > 0) PushServerService.requestPlayAudio(m.bgm, true);
+        else { PushServerService.requestStopAudio(); playSlideAudio(m.slides.get(0).audio); }
         if (m.slides.size() > 1) {
             final long interval = m.interval > 0 ? m.interval : SLIDE_INTERVAL;
             final MsgStore.Msg fm = m;
@@ -466,15 +479,31 @@ public class DreamSaver extends DreamService {
                     slideIndex = (slideIndex + 1) % fm.slides.size();
                     Bitmap b = decode(fm.slides.get(slideIndex).image);
                     if (b != null) bg.setImageBitmap(b);
+                    Log.i(TAG, "slide auto -> " + slideIndex + "/" + fm.slides.size());
                     if (fm.bgm == null || fm.bgm.length() == 0) playSlideAudio(fm.slides.get(slideIndex).audio);
-                    main.postDelayed(this, interval);
+                    main.postDelayed(this, interval);   // 图片轮播不限时，直到切换消息/退出屏保
                 }
             };
             main.postDelayed(slideshowTick, interval);
         }
+        armSlideAudioStop();
     }
 
-    /** 遥控器左右键：手动切换幻灯片（上一张/下一张），并重置轮播定时器 */
+    /** 轮播音频时限 ms：本条 audioDur 优先，否则全局设置（秒；0=不限时） */
+    private long slideAudioLimitMs(MsgStore.Msg m) {
+        if (m != null && m.audioDur > 0) return m.audioDur;
+        return Settings.audioSec(this) * 1000L;
+    }
+
+    /** 启动（重置）音频时限：到点只停音频，图片继续轮播 */
+    private void armSlideAudioStop() {
+        main.removeCallbacks(slideAudioStopRunnable);
+        long ms = slideAudioLimitMs(slideMsg);
+        if (ms <= 0) return;   // 0 = 不限时
+        main.postDelayed(slideAudioStopRunnable, ms);
+    }
+
+    /** 遥控器左右键：手动切换幻灯片（上一张/下一张），并重置图片轮播间隔 */
     private void switchSlide(int delta) {
         if (slideMsg == null || slideMsg.slides == null || slideMsg.slides.size() <= 1) {
             Log.i(TAG, "slide switch: 无多图轮播");
@@ -490,16 +519,13 @@ public class DreamSaver extends DreamService {
             final long interval = slideMsg.interval > 0 ? slideMsg.interval : SLIDE_INTERVAL;
             main.postDelayed(slideshowTick, interval);
         }
-        // 用户手动换图：重置轮播时限（用户仍在交互，不因时限中断）
-        if (slideStopRunnable != null) {
-            main.removeCallbacks(slideStopRunnable);
-            main.postDelayed(slideStopRunnable, SLIDE_MAX_MS);
-        }
         Log.i(TAG, "slide manual " + (delta > 0 ? "next" : "prev") + " -> " + slideIndex + "/" + n);
     }
 
     /** 遥控器停止/暂停键：停止背景乐（模式A 由 PushServerService 播）+ 当前张音频（模式B） */
     private void stopAudioNow() {
+        slideAudioStopped = true;   // 本轮轮播不再自动出声（后续切图不重启音频）
+        main.removeCallbacks(slideAudioStopRunnable);
         PushServerService.requestStopAudio();
         stopSlideMp();
         Log.i(TAG, "stop audio by remote");
@@ -518,6 +544,7 @@ public class DreamSaver extends DreamService {
     }
 
     private void playSlideAudio(String src) {
+        if (slideAudioStopped) return;   // 音频时限已到 / 遥控器已停：本轮不再出声
         stopSlideMp();
         if (src == null || src.length() == 0) return;
         try {
@@ -553,9 +580,10 @@ public class DreamSaver extends DreamService {
 
     private void stopSlideshow() {
         if (slideshowTick != null) { main.removeCallbacks(slideshowTick); slideshowTick = null; }
-        if (slideStopRunnable != null) { main.removeCallbacks(slideStopRunnable); slideStopRunnable = null; }
+        main.removeCallbacks(slideAudioStopRunnable);
         stopSlideMp();
         slideMsg = null;
+        slideAudioStopped = false;
     }
 
     /** 启动自动滚动：仅当内容超高时才滚（布局完成后检测） */
@@ -614,7 +642,7 @@ public class DreamSaver extends DreamService {
         onSelectionChanged();   // 用户建议②：选中带图消息才启动轮播
     }
 
-    /** 用户建议②：选中带图消息才启动轮播（时限停），否则停轮播并隐藏背景 */
+    /** 用户建议②：选中带图消息才启动轮播，否则停轮播并隐藏背景 */
     private void onSelectionChanged() {
         List<MsgStore.Msg> msgs = MsgStore.all(this);
         if (selectedIndex >= 0 && selectedIndex < msgs.size()) {
@@ -625,10 +653,11 @@ public class DreamSaver extends DreamService {
             }
         }
         stopSlideshow();
+        PushServerService.requestStopAudio();   // 切到不带图/别的消息：停掉背景乐
         if (bg != null) bg.setVisibility(View.GONE);
     }
 
-    /** 用户建议①：启动轮播并设时限 SLIDE_MAX_MS，到点停掉转回消息滚动 */
+    /** 选中带图消息：显示背景并启动轮播；图片一直轮播，音频到时限后停止 */
     private void startLimitedSlideshow(MsgStore.Msg m) {
         if (m == null || m.slides == null || m.slides.size() == 0) return;
         Bitmap b = decode(m.slides.get(0).image);
@@ -637,15 +666,6 @@ public class DreamSaver extends DreamService {
             bg.setVisibility(View.VISIBLE);
         }
         startSlideshow(m);
-        main.removeCallbacks(slideStopRunnable);
-        slideStopRunnable = new Runnable() {
-            @Override public void run() {
-                Log.i(TAG, "轮播时限到 -> 停轮播转回消息滚动");
-                stopSlideshow();
-                if (bg != null) bg.setVisibility(View.GONE);
-            }
-        };
-        main.postDelayed(slideStopRunnable, SLIDE_MAX_MS);
     }
 
     /** 直接给指定条目上高亮色（不依赖焦点状态），其余清除 */

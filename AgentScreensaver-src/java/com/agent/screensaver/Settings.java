@@ -12,9 +12,12 @@ public class Settings {
     public static final String K_LON = "lon";
     public static final String K_LANG = "lang";
     public static final String K_SLEEP_MIN = "sleep_min";   // 屏保显示 N 分钟后熄屏
+    public static final String K_AUDIO_SEC = "audio_sec";   // 轮播音频时长（秒），到点只停音频、图片继续轮播
 
     public static final int DEFAULT_SPEED = 40;              // px/s
     public static final int DEFAULT_SLEEP_MIN = 30;          // 屏保 30 分钟后熄屏
+    public static final int DEFAULT_AUDIO_SEC = 60;          // 轮播音频默认 60 秒后停止
+    public static final int MAX_AUDIO_SEC = 3600;            // 0 = 不限时
     public static final String DEFAULT_CITY = "北京";
     public static final double DEFAULT_LAT = 39.9042, DEFAULT_LON = 116.4074;
 
@@ -94,6 +97,19 @@ public class Settings {
         if (min < 1) min = 1;
         if (min > 120) min = 120;
         pref(c).edit().putInt(K_SLEEP_MIN, min).apply();
+    }
+
+    /** 轮播音频时长（秒，0–3600；0 = 不限时）。选中轮播消息后音频播这么久自动停，图片继续轮播 */
+    public static int audioSec(Context c) {
+        int s = pref(c).getInt(K_AUDIO_SEC, DEFAULT_AUDIO_SEC);
+        if (s < 0) s = 0;
+        if (s > MAX_AUDIO_SEC) s = MAX_AUDIO_SEC;
+        return s;
+    }
+    public static void setAudioSec(Context c, int sec) {
+        if (sec < 0) sec = 0;
+        if (sec > MAX_AUDIO_SEC) sec = MAX_AUDIO_SEC;
+        pref(c).edit().putInt(K_AUDIO_SEC, sec).apply();
     }
 
     public static String city(Context c) { return pref(c).getString(K_CITY, DEFAULT_CITY); }

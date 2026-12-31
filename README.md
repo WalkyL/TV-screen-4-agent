@@ -34,7 +34,7 @@
 
 ### 多图轮播
 
-一条消息可携带 `slides` 数组（多张图片），屏保**选中该消息**后自动轮播，每 8s 切换一张。下图是同一消息轮播的三张 2027 元旦贺卡：
+一条消息可携带 `slides` 数组（多张图片），屏保**选中该消息**后自动轮播，每 8s 切换一张（`interval` 可改），图片轮播会一直进行。若配了音频，音频轮播会在「轮播音频时长」到点后自动停止（默认 60s，App 磁贴 / `POST /audio_limit?sec=N` / 单条消息 `audioDuration` 毫秒均可设），图片继续轮播。音频只跟着「选中」走：选中带音消息时从头循环播放并开始计时，到点只停音频；换到别的消息或退出屏保即停音，再选回来会重新播放并重新计时。下图是同一消息轮播的三张 2027 元旦贺卡：
 
 <div align="center">
 
@@ -50,7 +50,7 @@
 - **局域网 HTTP 推送** — 端口 `8899`，`curl` 一行命令推文字 / 颜色 / 图片 / 幻灯片 / 音频
 - **UDP 自动发现** — 每 5s 广播一条 JSON（`type:"agentdream"`），局域网内任意设备自动发现
 - **消息队列（FIFO）** — 默认 30 条，可设 1–200，超出丢最旧；列表纵向显示，自动 / 手动滚动
-- **全屏背景图 / 多图轮播** — `image` 单图背景，`slides` 数组多图轮播（每图可选音频），`images` 批量图
+- **全屏背景图 / 多图轮播** — `image` 单图背景，`slides` 数组多图轮播（每图可选音频，音频时长可设、到点只停音频），`images` 批量图
 - **自定义文字颜色** — 每条消息独立 `color`（`#RRGGBB`）
 - **实时天气** — 右下角显示城市 · 天气 · 温度（Open-Meteo，纯 HTTP，10 分钟缓存）
 - **时钟 + 日期 + 电视 IP** — 屏保右下角，日期后显示电视 IP 与扫码 QR
@@ -104,10 +104,11 @@ curl -X POST http://<电视IP>:8899/clear
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/push` | 追加一条消息（`title`/`text`/`image`/`slides`/`images`/`audio`/`color`/`duration`） |
+| POST | `/push` | 追加一条消息（`title`/`text`/`image`/`slides`/`images`/`audio`/`color`/`duration`/`interval`/`audioDuration`） |
 | POST | `/clear` | 清空整个消息队列 |
 | GET/POST | `/limit` | 查询/设置消息上限（`max=1..200`，默认 30，FIFO 丢最旧） |
-| GET | `/status` | 查询队列大小 / 当前消息 / 唤醒键 / 上限 / 滚动速度 / 城市 |
+| GET/POST | `/audio_limit` | 查询/设置轮播音频时长（秒，`0..3600`，0 = 不限时，默认 60）：POST `?sec=N` 或 `{"sec":N}` |
+| GET | `/status` | 查询队列大小 / 当前消息 / 唤醒键 / 上限 / 滚动速度 / 城市 / 轮播音频时长（`audioSec`） |
 | GET | `/skill` | 返回本使用说明（`text/plain; charset=utf-8`，电视上可更新） |
 
 ### `/push` 请求体
@@ -122,6 +123,8 @@ curl -X POST http://<电视IP>:8899/clear
 | `audio` | string | 否 | `""` | 背景乐 / 幻灯片音频（Base64） |
 | `color` | string | 否 | `""`（白） | 本条文字颜色（`#RRGGBB`），非法回退白 |
 | `duration` | number | 否 | `0` | 已废弃（列表模式忽略） |
+| `interval` | number | 否 | `8000` | 多图轮播切换间隔 ms |
+| `audioDuration` | number | 否 | `0` | 本条轮播音频时长 ms（<=0 用全局 `/audio_limit` 的值）；到点只停音频，图片继续轮播 |
 
 ## 目录结构
 
@@ -133,7 +136,7 @@ AgentScreensaver-src/        # Android 源码（java + res + assets）
     DreamSaver.java          # 屏保（DreamSaver）实现
     TileGridView.java        # GridView 子类（选中磁贴最上层）
     MsgStore.java            # 消息队列
-    Settings.java            # 偏好设置（语言/上限/速度/地点/唤醒键）
+    Settings.java            # 偏好设置（语言/上限/速度/地点/唤醒键/轮播音频时长）
 build.ps1                    # 构建脚本（aapt + javac + d8 + apk 打包）
 build-out/AgentScreensaver.apk   # 构建产物
 docs/                        # 截图 / 素材

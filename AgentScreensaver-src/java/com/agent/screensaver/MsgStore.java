@@ -51,11 +51,13 @@ public class MsgStore {
         /** 模式A：整套幻灯片的背景音乐（循环） */
         public final String bgm;
         public final long ts, dur, interval;
+        /** 本条轮播音频时长 ms（<=0 用全局设置 Settings.audioSec）；到点只停音频，图片继续轮播 */
+        public final long audioDur;
         public Msg(String title, String text, String image, String audio, List<Slide> slides, String bgm,
-                   String color, long ts, long dur, long interval, String code) {
+                   String color, long ts, long dur, long interval, String code, long audioDur) {
             this.title = title; this.text = text; this.image = image; this.audio = audio;
             this.slides = slides; this.bgm = bgm; this.color = color; this.ts = ts; this.dur = dur;
-            this.interval = interval; this.code = code;
+            this.interval = interval; this.code = code; this.audioDur = audioDur;
         }
     }
 
@@ -77,6 +79,7 @@ public class MsgStore {
         long ts = o.optLong("ts", 0);
         long dur = o.optLong("dur", 0);
         long interval = o.optLong("interval", 0);
+        long audioDur = o.optLong("audioDur", 0);
         List<Slide> slides = new ArrayList<Slide>();
         JSONArray sa = o.optJSONArray("slides");
         if (sa != null) {
@@ -91,19 +94,19 @@ public class MsgStore {
             slides.add(new Slide(image, audio.length() > 0 ? audio : null));
         }
         if (bgm.length() == 0) bgm = audio;   // 兼容：旧 audio 当背景乐
-        return new Msg(title, text, image, audio, slides, bgm, color, ts, dur, interval, code);
+        return new Msg(title, text, image, audio, slides, bgm, color, ts, dur, interval, code, audioDur);
     }
 
     /** 兼容单图单音：追加一条（imageB64 + audio→bgm 循环）；返回本条 4 位代码 */
     public static synchronized String push(Context c, String title, String text, String imageB64, String audio, String color, long durMs) {
         List<Slide> slides = new ArrayList<Slide>();
         if (imageB64 != null && imageB64.length() > 0) slides.add(new Slide(imageB64, null));
-        return pushSlides(c, title, text, slides, audio == null ? "" : audio, color, durMs, 0);
+        return pushSlides(c, title, text, slides, audio == null ? "" : audio, color, durMs, 0, 0);
     }
 
-    /** 追加一条消息（slides=多图轮播，每图可选音频；bgm=模式A背景乐循环；interval=幻灯片切换ms，<=0 用默认）；返回本条 4 位代码 */
+    /** 追加一条消息（slides=多图轮播，每图可选音频；bgm=模式A背景乐循环；interval=幻灯片切换ms，<=0 用默认；audioDurMs=音频时长ms，<=0 用全局）；返回本条 4 位代码 */
     public static synchronized String pushSlides(Context c, String title, String text, List<Slide> slides,
-                                                 String bgm, String color, long durMs, long interval) {
+                                                 String bgm, String color, long durMs, long interval, long audioDurMs) {
         JSONArray q = queue(c);
         JSONObject m = new JSONObject();
         try {
@@ -135,6 +138,7 @@ public class MsgStore {
             m.put("ts", System.currentTimeMillis());
             if (durMs > 0) m.put("dur", durMs);
             if (interval > 0) m.put("interval", interval);
+            if (audioDurMs > 0) m.put("audioDur", audioDurMs);
             q.put(m);
             // FIFO：超出上限时丢最旧（API 18 无 JSONArray.remove(int)，超限时重建数组）
             q = trimTo(c, getMax(c), q);

@@ -18,7 +18,8 @@ description: 推送到乐视电视屏保（AgentScreensaver PushServerService，
 | POST | `/push` | **追加**一条消息到队列（JSON body；`color` 可自定义文字颜色） |
 | POST | `/clear` | 清空整个消息队列 |
 | GET/POST | `/limit` | 查询/设置消息上限（`max=1..200`，默认 **30**，FIFO 丢最旧） |
-| GET  | `/status` | 查询队列大小 / 当前消息 / 唤醒键（`wakeKey`）/ 上限（`max`）/ 滚动速度（`scrollSpeed`）/ 城市（`city`）/ 是否在播放 MP3（`playing`） |
+| GET/POST | `/audio_limit` | 查询/设置**轮播音频时长**（秒，`0..3600`，0=不限时，默认 **60**）：POST `?sec=N` 或 `{"sec":N}`；到点只停音频，图片继续轮播 |
+| GET  | `/status` | 查询队列大小 / 当前消息 / 唤醒键（`wakeKey`）/ 上限（`max`）/ 滚动速度（`scrollSpeed`）/ 城市（`city`）/ 轮播音频时长（`audioSec`）/ 是否在播放 MP3（`playing`） |
 | GET/POST | `/audio` | **图+MP3 播放**：POST `{"url":"http(s)://...mp3"}` 或 `{"b64":"<base64 MP3>"}` 播放（`loop`:true 循环）；POST `{"action":"stop"}` 停止；GET 查询 `{"playing":bool}` |
 | GET  | `/skill` | 返回本 **skill 全文**（`text/plain; charset=utf-8`，电视上可更新，见「局域网自动发现」） |
 
@@ -32,24 +33,26 @@ description: 推送到乐视电视屏保（AgentScreensaver PushServerService，
 | `text` | string | 否 | `""` | 主消息文本（大字，**支持真实 `\n` 换行**，自动换行） |
 | `image` | string | 否 | `""` | **Base64 编码的 PNG/JPEG**，作为屏保**背景图**；空串则无背景（**最后一条带图者**生效） |
 | `images` | string[] | 否 | `[]` | **多图轮播（模式A 幻灯片）**：base64 图数组，每 `interval` ms 切换一张作背景；**最后一条带图者**生效 |
-| `audio` | string | 否 | `""` | **模式A 背景乐**：`http(s)://...mp3` URL、电视本地文件路径、或 **Base64 编码的 MP3**；与 `images` 一起用时**收到即循环播**（`loop` 控制） |
+| `audio` | string | 否 | `""` | **模式A 背景乐**：`http(s)://...mp3` URL、电视本地文件路径、或 **Base64 编码的 MP3**；与 `images` 一起用时**只在屏保里高亮这条消息时才播**（`loop` 控制循环；推送本身不播音） |
 | `slides` | object[] | 否 | `[]` | **模式B：每张图各自的音频**：`[{"image":"<base64>","audio":"<MP3>"},...]`；**图切换时换音**（显示该图播其音频，切走即停） |
 | `interval` | number | 否 | `8000` | 多图轮播切换间隔 ms（≥500） |
+| `audioDuration` | number | 否 | `0` | 本条轮播**音频**时长 ms（`>0` 时覆盖全局 `/audio_limit` 的值）；到点只停音频，图片继续轮播 |
 | `loop` | boolean | 否 | `true` | `audio`（模式A 背景乐）是否**循环**；`false` 播一次即止 |
 | `color` | string | 否 | `""`（白色） | 本条**文字颜色**，如 `"#FF9800"`/`"#00BCD4"`；非法值回退白色 |
 | `duration` | number | 否 | `0` | 已废弃（列表模式忽略；所有消息同屏纵向排列） |
 
 > ⚠️ `image`/`images`/`slides[i].image` 是 **Base64 字符串**（`MsgStore` 存 `image_b64`），`DreamSaver` 用 `BitmapFactory.decodeByteArray` 解码。
 > ⚠️ **配对**：图+音在**同一条 `/push` 消息里**配对——模式A（`images`+`audio`）一套图 + 一段背景乐（循环）；模式B（`slides`）每张图各自的音频（图切换换音）。两者都让「最后一条带图消息」成为当前幻灯片。
-> ⚠️ `audio`/`slides[i].audio` 是 MP3 的 http URL、本地文件路径、或 Base64；base64 解码到缓存文件再播（`MediaPlayer`，流式支持 http）。新推送自动替换旧的；`POST /audio {"action":"stop"}` 停止。
+> ⚠️ `audio`/`slides[i].audio` 是 MP3 的 http URL、本地文件路径、或 Base64；base64 解码到缓存文件再播（`MediaPlayer`，流式支持 http）。**只有屏保里高亮（选中）该消息才出声**：选中即播（模式A 从头循环、模式B 播当前张），到 `audioDuration`/全局「轮播音频时长」后只停音频；换到别的消息或退出屏保即停音。`POST /audio {"action":"stop"}` 立即停止。
 > ⚠️ JSON 里的换行用**真实 `\n`**（`[IO.File]::WriteAllText` 写文件），勿用 PowerShell 单引号里的 backtick-n（会成字面 `` `n ``）。
 
 ## 多图轮播 + 音频（图/音配对 + 遥控器操作）
 
-- **配对**：图+音在**同一条 `/push` 消息**里配对——模式A（`images`+`audio`）一套图 + 一段背景乐（`audio` 循环）；模式B（`slides`）每张图各自的音频（显示该图播其音频，切走即停）。
+- **配对**：图+音在**同一条 `/push` 消息**里配对——模式A（`images`+`audio`）一套图 + 一段背景乐（`audio` 循环，**选中（高亮）该消息时才开始从头循环播**并开始计时）；模式B（`slides`）每张图各自的音频（显示该图播其音频，切走即停）。**推送本身不播音**。
 - **背景/轮播**：**最后一条带图消息**成为当前幻灯片；多图（`images` 或 `slides` 长度>1）则每 `interval` ms（默认 8000）切换一张作背景。
+- **轮播音频时长**：选中轮播消息后，图片轮播**一直进行**；音频轮播播 `audioDuration`（ms）或全局「轮播音频时长」（默认 60s，`GET/POST /audio_limit?sec=N`，0=不限时）后自动停止，之后切图不再出声。换到另一条消息（非轮播消息或退出屏保）即停音；再选回该消息会**重新播放并重新计时**。
 - **遥控器（屏保运行时）**：
-  - **◀ ▶（DPAD_LEFT/RIGHT）**：手动切上一张/下一张幻灯片（多图时），并重置轮播定时器；
+  - **◀ ▶（DPAD_LEFT/RIGHT）**：手动切上一张/下一张幻灯片（多图时），并重置图片轮播间隔（音频时限不重置）；
   - **⏸ 暂停 / ▶ 播放（MEDIA_PAUSE/PLAY_PAUSE/PLAY）**：**切换暂停/恢复**当前音乐（背景乐 + 当前张音频），再按一次恢复；
   - **⏹ 停止（MEDIA_STOP）**：停止当前音乐；
   - **▲▼（DPAD_UP/DOWN）**：上下滚动消息；**OK/删除**：删除选中消息；**HOME/BACK**：退出屏保（**退出即自动停音乐**）。

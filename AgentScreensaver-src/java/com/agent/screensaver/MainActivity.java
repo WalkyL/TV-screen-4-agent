@@ -51,13 +51,14 @@ public class MainActivity extends Activity {
 
     private static final String[] TITLES = {
             "界面语言", "立即开始屏保", "消息容量", "滚动速度",
-            "地点设置", "设置唤醒键", "清除唤醒键", "查看状态", "熄屏延迟"
+            "地点设置", "设置唤醒键", "清除唤醒键", "查看状态", "熄屏延迟",
+            "轮播音频"
     };
     // WP8 accent 色板
     private static final int[] COLORS = {
             0xFFD24726, 0xFF68217A, 0xFF1BA1E2, 0xFF00B294,
             0xFF008A00, 0xFFE3008C, 0xFFA20025, 0xFF555555,
-            0xFF825A2C
+            0xFF825A2C, 0xFF0063B1
     };
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -239,6 +240,20 @@ public class MainActivity extends Activity {
                         Settings.setScrollSpeed(MainActivity.this, n);
                         refresh();
                         Toast("✅ 滚动速度设为 " + Settings.scrollSpeed(MainActivity.this) + " px/s");
+                    }
+                });
+    }
+
+    /** 轮播音频时长：选中轮播消息后音频播 N 秒自动停（图片继续轮播；0 = 不限时） */
+    private void onAudioSec() {
+        promptNumber("设置轮播音频时长（秒，0–3600）",
+                "当前: " + Settings.audioSec(this) + " 秒（0 = 不限时）\n"
+                        + "到点只停音频，图片继续轮播",
+                Settings.audioSec(this), new NumCb() {
+                    @Override public void onNum(int n) {
+                        Settings.setAudioSec(MainActivity.this, n);
+                        refresh();
+                        Toast("✅ 轮播音频 " + Settings.audioSec(MainActivity.this) + " 秒后停止");
                     }
                 });
     }
@@ -680,6 +695,7 @@ public class MainActivity extends Activity {
             case 6: return "恢复任意键唤醒";
             case 7: return "状态 + 推送方法";
             case 8: return Settings.sleepMin(this) + " 分钟（屏保后）";
+            case 9: return Settings.audioSec(this) == 0 ? "不限时" : (Settings.audioSec(this) + " 秒后停音");
         }
         return "";
     }
@@ -697,6 +713,7 @@ public class MainActivity extends Activity {
                     case 6: onWakeClear(); break;
                     case 7: onHelp(); break;
                     case 8: onSleepDelay(); break;
+                    case 9: onAudioSec(); break;
                 }
             }
         };

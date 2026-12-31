@@ -63,6 +63,12 @@ public class PushServerService extends Service {
         if (s != null) s.stopAudio();
     }
 
+    /** 屏保选中「模式A 背景乐」轮播消息时调用：从头循环播背景乐（到时由屏保 armSlideAudioStop 停） */
+    public static void requestPlayAudio(String src, boolean loop) {
+        PushServerService s = sInstance;
+        if (s != null) s.playAudio(src, loop);
+    }
+
     /** skill 文本：优先电视上可更新的外部副本（/data/data/.../files/skill.md），回退 APK assets 内置副本 */
     private String skillText() {
         String t = null;
@@ -345,6 +351,7 @@ public class PushServerService extends Service {
                 String color = o.optString("color", "");       // 消息文字颜色，如 "#FF5722"（可选）
                 long dur = o.optLong("duration", 0);           // 本条轮播时长 ms，<=0 用默认
                 long interval = o.optLong("interval", 0);      // 多图轮播切换间隔 ms，<=0 用默认 8000
+                long audioDur = o.optLong("audioDuration", 0); // 本条轮播音频时长 ms，<=0 用全局设置（Settings.audioSec）
                 boolean loop = o.optBoolean("loop", true);     // 音频循环（默认 true，模式A 背景乐）
                 // 解析幻灯片：优先 slides=[{image,audio}]（模式B 每图各自音频）；否则 images=[b64...] + audio(背景乐)（模式A）；否则 image + audio
                 List<MsgStore.Slide> slides = new ArrayList<MsgStore.Slide>();
@@ -372,9 +379,10 @@ public class PushServerService extends Service {
                     }
                 }
                 if ("replace".equals(mode)) MsgStore.clear(this);
-                String code = MsgStore.pushSlides(this, title, text, slides, bgm, color, dur, interval);
-                // 音频：模式A(bgm) 立即循环播；模式B(slides 每张各自音频，无 bgm) 由屏保轮播时播
-                if (bgm.length() > 0) playAudio(bgm, loop);
+                String code = MsgStore.pushSlides(this, title, text, slides, bgm, color, dur, interval, audioDur);
+                // 音频只在屏保里「高亮（选中）这条消息」时由 DreamSaver 播放：
+                // 模式A(bgm) 选中即从头循环播并开始计时；模式B(slides 各自音频) 切图时播当前张音频。
+                // 推送本身不播音（避免没进屏保/没选中就出声）。
                 updateOverlay();
                 notifyPush(title, text);
                 Log.i(TAG, "push[" + mode + "]: " + title + " / " + text + " q=" + MsgStore.size(this)
@@ -435,10 +443,11 @@ public class PushServerService extends Service {
                         + ",\"wakeKeyName\":" + JSONObject.quote(wk != 0 ? WakeKey.name(wk) : "")
                         + ",\"scrollSpeed\":" + Settings.scrollSpeed(this)
                         + ",\"city\":" + JSONObject.quote(Settings.city(this))
+                        + ",\"audioSec\":" + Settings.audioSec(this)
                         + ",\"playing\":" + playing
                         + ",\"time\":" + System.currentTimeMillis() + "}";
             }
-            if (path.startsWith("/audio")) {
+            if (path.startsWith("/audio") && !path.startsWith("/audio_limit")) {
                 if ("POST".equals(method)) {
                     JSONObject o = new JSONObject(body.length() == 0 ? "{}" : body);
                     String action = o.optString("action", "play");
@@ -466,6 +475,29 @@ public class PushServerService extends Service {
             }
             if (path.startsWith("/skill")) {
                 return skillText();
+            }
+            if (path.startsWith("/audio_limit")) {
+                // 轮播音频时长（秒，0–3600，0=不限时）：GET 查询；POST ?sec=N 或 {"sec":N} 设置
+                if ("POST".equals(method)) {
+                    int sec = -1;
+                    int q = path.indexOf('?');
+                    String query = q >= 0 ? path.substring(q + 1) : "";
+                    if (query.length() > 0) {
+                        for (String kv : query.split("&")) {
+                            String[] p = kv.split("=");
+                            if (p.length == 2 && "sec".equals(p[0])) {
+                                try { sec = Integer.parseInt(p[1]); } catch (Exception ignored) {}
+                            }
+                        }
+                    }
+                    if (sec < 0 && body != null && body.length() > 0) {
+                        try { sec = new JSONObject(body).optInt("sec", -1); } catch (Exception ignored) {}
+                    }
+                    if (sec < 0) return "{\"ok\":false,\"err\":\"need sec=0..3600\"}";
+                    Settings.setAudioSec(this, sec);
+                    return "{\"ok\":true,\"audioSec\":" + Settings.audioSec(this) + "}";
+                }
+                return "{\"ok\":true,\"audioSec\":" + Settings.audioSec(this) + "}";
             }
             if (path.startsWith("/limit")) {
                 if ("POST".equals(method)) {
