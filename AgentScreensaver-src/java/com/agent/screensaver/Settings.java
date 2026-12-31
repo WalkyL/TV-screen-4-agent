@@ -113,6 +113,51 @@ public class Settings {
     }
 
     public static String city(Context c) { return pref(c).getString(K_CITY, DEFAULT_CITY); }
+
+    /** 当前语言下城市名的显示文本（规范名存储，显示时翻译） */
+    public static String cityLabel(Context c) {
+        return PlaceNames.display(city(c), lang(c));
+    }
+
+    /** 当前语言下省/直辖市名 */
+    public static String provinceLabel(Context c) {
+        String prov = provinceOf(city(c));
+        return prov == null ? null : PlaceNames.display(prov, lang(c));
+    }
+
+    /** 手动输入的地名 → 规范名（中文预设名，任意语言写法都能识别）；不是预设则原样返回 */
+    public static String resolveCity(String input) {
+        String canon = PlaceNames.canonical(input);
+        return canon != null ? canon : (input == null ? "" : input.trim());
+    }
+
+    /** 显示用完整地名：中文「北京市密云区」「广东省深圳市」；其他语言「Miyun · Beijing」；不在预设里则原样返回 */
+    public static String fullCityName(Context c) {
+        String lang = lang(c);
+        String city = city(c);
+        String prov = provinceOf(city);
+        if (prov == null) return PlaceNames.display(city, lang);
+        if (Lang.idx(lang) != 0) {
+            String cd = PlaceNames.display(city, lang);
+            String pd = PlaceNames.display(prov, lang);
+            return city.equals(prov) ? pd : cd + " · " + pd;
+        }
+        String p;
+        if (prov.equals("北京") || prov.equals("上海") || prov.equals("天津") || prov.equals("重庆")) p = prov + "市";
+        else p = prov + "省";
+        if (city.equals(prov)) return p;
+        if (city.endsWith("区") || city.endsWith("县") || city.endsWith("州")) return p + city;
+        return p + city + "市";
+    }
+
+    private static String provinceOf(String city) {
+        for (String[][] p : PROVINCES) {
+            for (int i = 1; i < p.length; i++) {
+                if (p[i][0].equals(city)) return p[0][0];
+            }
+        }
+        return null;
+    }
     public static double lat(Context c) {
         return Double.longBitsToDouble(pref(c).getLong(K_LAT, Double.doubleToLongBits(DEFAULT_LAT)));
     }
@@ -204,11 +249,11 @@ public class Settings {
         return null;
     }
 
-    /** 预设城市提示（城市数，供手动输入对话框） */
-    public static String presetHint() {
+    /** 预设城市提示（城市数，供手动输入对话框）；按当前语言显示 */
+    public static String presetHint(Context c) {
         int n = 0;
         for (String[][] p : PROVINCES) n += p.length - 1;
-        return "已收录 " + n + " 个城市/区，可输入城市名自动填坐标；否则手动填经纬度";
+        return c.getString(R.string.preset_hint, n);
     }
 
     private static double[] coords(String[] row) {

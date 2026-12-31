@@ -1,5 +1,9 @@
 package com.agent.screensaver;
 
+import android.content.Context;
+import android.content.res.Configuration;
+import android.content.res.Resources;
+
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -111,6 +115,61 @@ public final class Lang {
             case 4: return new Locale("es");
             case 5: return new Locale("de");
             default: return Locale.CHINESE;
+        }
+    }
+
+    /** 切换界面语言后调用：把本进程 Resources 的 Locale 设为当前语言，之后 getString() 返回新语言文案 */
+    public static void applyLocale(Context c) {
+        try {
+            Resources res = c.getResources();
+            Configuration cfg = new Configuration(res.getConfiguration());
+            Locale want = locale(Settings.lang(c));
+            if (cfg.locale == null || !cfg.locale.equals(want)) {
+                cfg.locale = want;
+                res.updateConfiguration(cfg, res.getDisplayMetrics());
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /** 磁贴用的短日期（星期 + 月日，不含年份） */
+    public static String dateShort(String lang, long ts) {
+        String pattern;
+        switch (idx(lang)) {
+            case 1: pattern = "EEE, MMM d"; break;
+            case 2: pattern = "EEE, d MMM"; break;
+            case 3: pattern = "EEE, d. MMM"; break;
+            case 4: pattern = "EEE, d MMM"; break;
+            case 5: pattern = "EEE, d. MMM"; break;
+            default: pattern = "M月d日 EEE"; break;
+        }
+        try {
+            return new SimpleDateFormat(pattern, locale(lang)).format(new Date(ts));
+        } catch (Throwable t) {
+            return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(ts));
+        }
+    }
+
+    /** 唤醒键「未设置」 */
+    public static String keyUnset(String lang) {
+        switch (idx(lang)) {
+            case 1: return "Not set";
+            case 2: return "Не задано";
+            case 3: return "Није подешено";
+            case 4: return "Sin configurar";
+            case 5: return "Nicht festgelegt";
+            default: return "未设置";
+        }
+    }
+
+    /** 屏保内按下唤醒键时的短暂提示 */
+    public static String wakeHint(String lang) {
+        switch (idx(lang)) {
+            case 1: return "Wake";
+            case 2: return "Пробуждение";
+            case 3: return "Буђење";
+            case 4: return "Activar";
+            case 5: return "Aufwecken";
+            default: return "唤醒";
         }
     }
 

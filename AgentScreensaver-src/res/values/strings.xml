@@ -1,4 +1,123 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Agent屏保</string>
+    <string name="app_title">AGENT 屏保</string>
+    <string name="status_line">队列 %1$d/%2$d 条 · 地点 %3$s · 滚动 %4$d px/s · %5$s:%6$d</string>
+
+    <!-- 磁贴名称 -->
+    <string name="tile_lang">界面语言</string>
+    <string name="tile_start">立即开始屏保</string>
+    <string name="tile_capacity">消息容量</string>
+    <string name="tile_speed">滚动速度</string>
+    <string name="tile_location">地点设置</string>
+    <string name="tile_wake">唤醒键</string>
+    <string name="tile_status">查看状态</string>
+    <string name="tile_sleep">熄屏延迟</string>
+    <string name="tile_audio">轮播音频</string>
+
+    <!-- 磁贴正面 -->
+    <string name="lang_sub">6 种语言 · 屏保内数字键 1–6 切换</string>
+    <string name="clock_sub">%1$s · 确认键立即进入</string>
+    <string name="queue_sub">消息队列 · FIFO 超出丢最旧</string>
+    <string name="speed_sub">屏保自动滚动 · 范围 10–200</string>
+    <string name="location_sub">屏保天气地点 · 按确认更换</string>
+    <string name="any_key">任意键</string>
+    <string name="any_key_sub">未设置 · 任意键唤醒屏保</string>
+    <string name="wake_sub">%1$s · 仅此键唤醒</string>
+    <string name="status_sub">:%1$d · 队列 %2$d/%3$d · 按确认查看详情</string>
+    <string name="sleep_min">%1$d 分钟</string>
+    <string name="sleep_sub">屏保显示后自动熄屏 · 范围 1–120</string>
+    <string name="audio_unlimited">不限时</string>
+    <string name="audio_sec">%1$d 秒</string>
+    <string name="audio_sub">到点停音 · 图片继续轮播 · 仅轮播高亮消息时播放</string>
+
+    <!-- 磁贴背面 -->
+    <string name="start_big">▶ 立即开始</string>
+    <string name="start_sub">按确认键进入屏保 · 也可等待系统自动进入</string>
+    <string name="no_messages">暂无消息</string>
+    <string name="no_messages_sub">推送后这里实时显示最新一条</string>
+    <string name="latest_msg">最新消息 · 队列 %1$d/%2$d 条</string>
+    <string name="image_message">（图片消息）</string>
+    <string name="weather_loading">天气加载中…</string>
+    <string name="weather_updated"> · 更新 %1$s</string>
+
+    <!-- 通用按钮 -->
+    <string name="btn_ok">确定</string>
+    <string name="btn_cancel">取消</string>
+    <string name="btn_reset">重新设置</string>
+    <string name="btn_clear">清除</string>
+
+    <!-- 界面语言 -->
+    <string name="dlg_lang_title">界面语言（国旗）— 屏保显示语言</string>
+    <string name="toast_lang">🌐 界面语言: %1$s（屏保内数字键 %2$d 同效）</string>
+
+    <!-- 唤醒键 -->
+    <string name="dlg_wake_title">唤醒键</string>
+    <string name="dlg_wake_msg">当前: %1$s\n\n「重新设置」：按一下遥控器上想用作唤醒的键（30 秒内）\n「清除」：恢复任意键唤醒</string>
+    <string name="toast_wake_prompt">⏳ 请按遥控器上想用作唤醒的键（30 秒内）…</string>
+    <string name="toast_wake_timeout">⏱ 超时，未设置唤醒键（30 秒内未按键）</string>
+    <string name="toast_wake_clear">唤醒键已清除</string>
+    <string name="toast_wake_set">✅ 已记录唤醒键: %1$s (键码 %2$d)\nIR 发送器发送此键即可唤醒屏保</string>
+
+    <!-- 消息容量 / 滚动速度 / 轮播音频 / 熄屏延迟 -->
+    <string name="dlg_capacity_title">设置消息容量（1–200，超出丢最旧 FIFO）</string>
+    <string name="dlg_capacity_msg">当前: %1$d 条</string>
+    <string name="toast_capacity">✅ 消息容量设为 %1$d 条（已按 FIFO 裁剪）</string>
+    <string name="dlg_speed_title">设置自动滚动速度（像素/秒，10–200）</string>
+    <string name="dlg_speed_msg">当前: %1$d px/s（越大越快）</string>
+    <string name="toast_speed">✅ 滚动速度设为 %1$d px/s</string>
+    <string name="dlg_audio_title">设置轮播音频时长（秒，0–3600）</string>
+    <string name="dlg_audio_msg">当前: %1$d 秒（0 = 不限时）\n到点只停音频，图片继续轮播</string>
+    <string name="toast_audio">✅ 轮播音频 %1$d 秒后停止</string>
+    <string name="toast_audio_unlimited">✅ 轮播音频不限时</string>
+    <string name="dlg_sleep_title">设置熄屏延迟（分钟，1–120）</string>
+    <string name="dlg_sleep_msg">屏保显示 N 分钟后自动熄屏（当前: %1$d 分钟）</string>
+    <string name="toast_sleep">✅ 屏保 %1$d 分钟后熄屏</string>
+    <string name="toast_bad_number">请输入数字</string>
+
+    <!-- 启动屏保 -->
+    <string name="toast_starting">⏳ 正在启动屏保…</string>
+    <string name="toast_started">✅ 已触发屏保（稍候应进入）</string>
+    <string name="toast_start_fail">⚠️ 无法强制启动屏保\n请等待熄屏自动进入，或按遥控器唤醒键</string>
+
+    <!-- 状态 / 使用说明 -->
+    <string name="help_title">状态 / 使用说明</string>
+    <string name="help_pkg">包名: %1$s</string>
+    <string name="help_device">设备: %1$s</string>
+    <string name="help_ip">本机IP: %1$s</string>
+    <string name="help_max">消息上限: %1$d 条 (FIFO)</string>
+    <string name="help_speed">滚动速度: %1$d px/s</string>
+    <string name="help_loc">地点: %1$s (%2$s, %3$s)</string>
+    <string name="help_wake">唤醒键: %1$s</string>
+    <string name="help_content_header">──── 当前屏保内容（%1$d 条）────</string>
+    <string name="help_more">… 共 %1$d 条</string>
+    <string name="help_push_header">──── 推送方法 ────</string>
+    <string name="help_status_cmd">查看状态:  curl http://%1$s:%2$d/status</string>
+    <string name="help_clear_cmd">清除消息:  curl -X POST http://%1$s:%2$d/clear</string>
+    <string name="help_discover">自动发现:  监听 UDP %1$d（每 5s 广播 {type:agentdream,...}）</string>
+    <string name="sample_text">你好</string>
+
+    <!-- 地点设置 -->
+    <string name="dlg_loc_title">地点设置（屏保天气）— 选择省份/直辖市</string>
+    <string name="dlg_loc_city">%1$s · 选择城市/区</string>
+    <string name="dlg_loc_manual">手动输入经纬度</string>
+    <string name="toast_loc">✅ 地点: %1$s/%2$s (%3$s, %4$s)</string>
+    <string name="manual_city_hint">城市名（预设城市自动填坐标）</string>
+    <string name="manual_lat_hint">纬度（预设城市可留空）</string>
+    <string name="manual_lon_hint">经度（预设城市可留空）</string>
+    <string name="manual_common">常用城市: %1$s</string>
+    <string name="manual_invalid">请输入有效的城市名或纬度/经度</string>
+
+    <!-- 底部提示条 -->
+    <string name="hint_bar">推送: curl -X POST %1$s/push -H \"Content-Type: application/json\" -d \"{\\\"text\\\":\\\"%2$s\\\"}\" · 查看: curl %1$s/status · 清空: curl -X POST %1$s/clear · 局域网自动发现: 监听 UDP %3$d（每 5s 广播一条 JSON）</string>
+    <string name="local_ip_word">本机IP</string>
+    <string name="back_wake_sub">唤醒键是用来记录将电视从熄屏状态唤醒的遥控器按键</string>
+    <string name="back_msgs_sub">最新消息 · 队列 %1$d/%2$d 条</string>
+    <string name="back_msgs_more">… 还有 %1$d 条</string>
+    <string name="back_status_hint">确认键 · 完整说明</string>
+    <string name="back_sleep_running_sub">屏保运行中 · 交互键重新计时</string>
+    <string name="back_sleep_static_sub">屏保启动后 %1$d 秒熄屏 · 交互键重新计时</string>
+    <string name="back_sleep_val">%1$d 秒</string>
+    <string name="back_wake_big">唤醒键</string>
+    <string name="preset_hint">已收录 %1$d 个城市/区，可输入城市名自动填坐标；否则手动填经纬度</string>
 </resources>

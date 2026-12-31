@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Agent Хранитель экрана</string>
+    <string name="app_title">AGENT Хранитель экрана</string>
+    <string name="status_line">Очередь %1$d/%2$d · Место %3$s · Прокрутка %4$d px/s · %5$s:%6$d</string>
+
+    <string name="tile_lang">Язык интерфейса</string>
+    <string name="tile_start">Запустить хранитель</string>
+    <string name="tile_capacity">Ёмкость сообщений</string>
+    <string name="tile_speed">Скорость прокрутки</string>
+    <string name="tile_location">Местоположение</string>
+    <string name="tile_wake">Клавиша пробуждения</string>
+    <string name="tile_status">Состояние</string>
+    <string name="tile_sleep">Задержка выключения</string>
+    <string name="tile_audio">Аудио слайд-шоу</string>
+
+    <string name="lang_sub">6 языков · клавиши 1–6 в хранителе экрана</string>
+    <string name="clock_sub">%1$s · OK — запустить</string>
+    <string name="queue_sub">Очередь сообщений · FIFO удаляет старые</string>
+    <string name="speed_sub">Автопрокрутка в хранителе · диапазон 10–200</string>
+    <string name="location_sub">Место для погоды · OK — изменить</string>
+    <string name="any_key">Любая клавиша</string>
+    <string name="any_key_sub">Не задано · любая клавиша будит хранитель</string>
+    <string name="wake_sub">%1$s · будит только она</string>
+    <string name="status_sub">:%1$d · Очередь %2$d/%3$d · OK — подробнее</string>
+    <string name="sleep_min">%1$d мин</string>
+    <string name="sleep_sub">Автовыключение экрана через задержку · диапазон 1–120</string>
+    <string name="audio_unlimited">Без ограничения</string>
+    <string name="audio_sec">%1$d с</string>
+    <string name="audio_sub">Звук остановится, фото продолжают сменяться · только для выделенного сообщения</string>
+
+    <string name="start_big">▶ Запустить</string>
+    <string name="start_sub">Нажмите OK, чтобы запустить · или дождитесь автозапуска</string>
+    <string name="no_messages">Нет сообщений</string>
+    <string name="no_messages_sub">Отправьте сообщение — последнее появится здесь</string>
+    <string name="latest_msg">Последнее сообщение · очередь %1$d/%2$d</string>
+    <string name="image_message">(сообщение с фото)</string>
+    <string name="weather_loading">Загрузка погоды…</string>
+    <string name="weather_updated"> · обновлено %1$s</string>
+
+    <string name="btn_ok">OK</string>
+    <string name="btn_cancel">Отмена</string>
+    <string name="btn_reset">Задать заново</string>
+    <string name="btn_clear">Очистить</string>
+
+    <string name="dlg_lang_title">Язык интерфейса — он же язык хранителя экрана</string>
+    <string name="toast_lang">🌐 Язык: %1$s (клавиша %2$d работает и в хранителе)</string>
+
+    <string name="dlg_wake_title">Клавиша пробуждения</string>
+    <string name="dlg_wake_msg">Сейчас: %1$s\n\n«Задать заново»: нажмите на пульте нужную клавишу (в течение 30 с)\n«Очистить»: снова любая клавиша</string>
+    <string name="toast_wake_prompt">⏳ Нажмите на пульте клавишу для пробуждения (в течение 30 с)…</string>
+    <string name="toast_wake_timeout">⏱ Время вышло, клавиша не задана (нет нажатия 30 с)</string>
+    <string name="toast_wake_clear">Клавиша пробуждения очищена</string>
+    <string name="toast_wake_set">✅ Клавиша пробуждения: %1$s (код %2$d)\nОтправьте её с ИК-пульта, чтобы разбудить хранитель</string>
+
+    <string name="dlg_capacity_title">Ёмкость сообщений (1–200, FIFO удаляет старые)</string>
+    <string name="dlg_capacity_msg">Сейчас: %1$d</string>
+    <string name="toast_capacity">✅ Ёмкость: %1$d (лишние удалены по FIFO)</string>
+    <string name="dlg_speed_title">Скорость автопрокрутки (px/s, 10–200)</string>
+    <string name="dlg_speed_msg">Сейчас: %1$d px/s (больше — быстрее)</string>
+    <string name="toast_speed">✅ Скорость прокрутки: %1$d px/s</string>
+    <string name="dlg_audio_title">Длительность аудио слайд-шоу (секунды, 0–3600)</string>
+    <string name="dlg_audio_msg">Сейчас: %1$d с (0 = без ограничения)\nОстанавливается только звук, фото идут дальше</string>
+    <string name="toast_audio">✅ Звук слайд-шоу остановится через %1$d с</string>
+    <string name="toast_audio_unlimited">✅ Звук слайд-шоу без ограничения</string>
+    <string name="dlg_sleep_title">Задержка выключения экрана (минуты, 1–120)</string>
+    <string name="dlg_sleep_msg">Экран выключится через N минут после показа хранителя (сейчас: %1$d мин)</string>
+    <string name="toast_sleep">✅ Экран выключится через %1$d мин после запуска хранителя</string>
+    <string name="toast_bad_number">Введите число</string>
+
+    <string name="toast_starting">⏳ Запуск хранителя экрана…</string>
+    <string name="toast_started">✅ Хранитель запущен (скоро появится)</string>
+    <string name="toast_start_fail">⚠️ Не удалось принудительно запустить хранитель\nДождитесь автозапуска или нажмите клавишу пробуждения</string>
+
+    <string name="help_title">Состояние / справка</string>
+    <string name="help_pkg">Пакет: %1$s</string>
+    <string name="help_device">Устройство: %1$s</string>
+    <string name="help_ip">IP устройства: %1$s</string>
+    <string name="help_max">Лимит сообщений: %1$d (FIFO)</string>
+    <string name="help_speed">Скорость прокрутки: %1$d px/s</string>
+    <string name="help_loc">Место: %1$s (%2$s, %3$s)</string>
+    <string name="help_wake">Клавиша пробуждения: %1$s</string>
+    <string name="help_content_header">──── Содержимое хранителя (%1$d) ────</string>
+    <string name="help_more">… всего %1$d</string>
+    <string name="help_push_header">──── Как отправить ────</string>
+    <string name="help_status_cmd">Состояние:  curl http://%1$s:%2$d/status</string>
+    <string name="help_clear_cmd">Очистить:  curl -X POST http://%1$s:%2$d/clear</string>
+    <string name="help_discover">Автопоиск:  слушайте UDP %1$d (широковещательный JSON каждые 5 с)</string>
+    <string name="sample_text">привет</string>
+
+    <string name="dlg_loc_title">Местоположение (погода) — выберите регион/город</string>
+    <string name="dlg_loc_city">%1$s · выберите город/район</string>
+    <string name="dlg_loc_manual">Ввести координаты вручную</string>
+    <string name="toast_loc">✅ Место: %1$s/%2$s (%3$s, %4$s)</string>
+    <string name="manual_city_hint">Название города (для готовых городов координаты подставятся)</string>
+    <string name="manual_lat_hint">Широта (для готовых городов можно оставить пустым)</string>
+    <string name="manual_lon_hint">Долгота (для готовых городов можно оставить пустым)</string>
+    <string name="manual_common">Частые города: %1$s</string>
+    <string name="manual_invalid">Введите корректный город или широту/долготу</string>
+
+    <string name="hint_bar">Отправка: curl -X POST %1$s/push -H \"Content-Type: application/json\" -d \"{\\\"text\\\":\\\"%2$s\\\"}\" · Статус: curl %1$s/status · Очистить: curl -X POST %1$s/clear · Автопоиск в LAN: слушайте UDP %3$d (JSON каждые 5 с)</string>
+    <string name="local_ip_word">IP</string>
+    <string name="back_wake_sub">Клавиша пробуждения — это клавиша пульта, которая будит телевизор из состояния выключенного экрана</string>
+    <string name="back_msgs_sub">Последние сообщения · очередь %1$d/%2$d</string>
+    <string name="back_msgs_more">… ещё %1$d</string>
+    <string name="back_status_hint">OK · полная справка</string>
+    <string name="back_sleep_running_sub">Хранитель запущен · клавиши перезапускают таймер</string>
+    <string name="back_sleep_static_sub">Экран гаснет через %1$d с после запуска хранителя · клавиши перезапускают таймер</string>
+    <string name="back_sleep_val">%1$d с</string>
+    <string name="back_wake_big">Пробуждение</string>
+    <string name="preset_hint">В справочнике %1$d городов и районов. Введите название города — координаты подставятся сами, либо введите широту и долготу вручную</string>
+</resources>

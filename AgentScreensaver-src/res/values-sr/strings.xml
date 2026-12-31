@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Agent Чувар екрана</string>
+    <string name="app_title">AGENT Чувар екрана</string>
+    <string name="status_line">Ред %1$d/%2$d · Локација %3$s · Померање %4$d px/s · %5$s:%6$d</string>
+
+    <string name="tile_lang">Језик интерфејса</string>
+    <string name="tile_start">Покрени чувар сада</string>
+    <string name="tile_capacity">Капацитет порука</string>
+    <string name="tile_speed">Брзина померања</string>
+    <string name="tile_location">Локација</string>
+    <string name="tile_wake">Тастер за буђење</string>
+    <string name="tile_status">Стање</string>
+    <string name="tile_sleep">Одлагање гашења</string>
+    <string name="tile_audio">Аудио презентације</string>
+
+    <string name="lang_sub">6 језика · тастери 1–6 у чувару екрана</string>
+    <string name="clock_sub">%1$s · OK за покретање</string>
+    <string name="queue_sub">Ред порука · FIFO брише најстарије</string>
+    <string name="speed_sub">Аутоматско померање · опсег 10–200</string>
+    <string name="location_sub">Локација за време · OK за промену</string>
+    <string name="any_key">Било који тастер</string>
+    <string name="any_key_sub">Није подешено · било који тастер буди чувар</string>
+    <string name="wake_sub">%1$s · буди само овај тастер</string>
+    <string name="status_sub">:%1$d · Ред %2$d/%3$d · OK за детаље</string>
+    <string name="sleep_min">%1$d мин</string>
+    <string name="sleep_sub">Аутоматско гашење екрана после одлагања · опсег 1–120</string>
+    <string name="audio_unlimited">Без ограничења</string>
+    <string name="audio_sec">%1$d с</string>
+    <string name="audio_sub">Звук стаје, слике се и даље смењују · само за истакнуту поруку</string>
+
+    <string name="start_big">▶ Покрени</string>
+    <string name="start_sub">Притисните OK за покретање · или сачекајте аутоматско</string>
+    <string name="no_messages">Нема порука</string>
+    <string name="no_messages_sub">Пошаљите поруку — најновија се приказује овде</string>
+    <string name="latest_msg">Последња порука · ред %1$d/%2$d</string>
+    <string name="image_message">(порука са сликом)</string>
+    <string name="weather_loading">Учитавање времена…</string>
+    <string name="weather_updated"> · ажурирано %1$s</string>
+
+    <string name="btn_ok">OK</string>
+    <string name="btn_cancel">Откажи</string>
+    <string name="btn_reset">Понови</string>
+    <string name="btn_clear">Обриши</string>
+
+    <string name="dlg_lang_title">Језик интерфејса — и језик чувара екрана</string>
+    <string name="toast_lang">🌐 Језик: %1$s (тастер %2$d ради и у чувару)</string>
+
+    <string name="dlg_wake_title">Тастер за буђење</string>
+    <string name="dlg_wake_msg">Сада: %1$s\n\n«Понови»: притисните на даљинском жељени тастер (у року од 30 с)\n«Обриши»: враћа буђење било којим тастером</string>
+    <string name="toast_wake_prompt">⏳ Притисните на даљинском тастер који желите за буђење (у року од 30 с)…</string>
+    <string name="toast_wake_timeout">⏱ Истекло време, тастер није подешен (нема притиска 30 с)</string>
+    <string name="toast_wake_clear">Тастер за буђење је обрисан</string>
+    <string name="toast_wake_set">✅ Тастер за буђење: %1$s (код %2$d)\nПошаљите га IR даљинским да пробудите чувар</string>
+
+    <string name="dlg_capacity_title">Капацитет порука (1–200, FIFO брише најстарије)</string>
+    <string name="dlg_capacity_msg">Сада: %1$d</string>
+    <string name="toast_capacity">✅ Капацитет: %1$d (вишак уклоњен по FIFO)</string>
+    <string name="dlg_speed_title">Брзина аутоматског померања (px/s, 10–200)</string>
+    <string name="dlg_speed_msg">Сада: %1$d px/s (веће — брже)</string>
+    <string name="toast_speed">✅ Брзина померања: %1$d px/s</string>
+    <string name="dlg_audio_title">Трајање аудиа презентације (секунде, 0–3600)</string>
+    <string name="dlg_audio_msg">Сада: %1$d с (0 = без ограничења)\nЗауставља се само звук, слике иду даље</string>
+    <string name="toast_audio">✅ Звук презентације стаје после %1$d с</string>
+    <string name="toast_audio_unlimited">✅ Звук презентације без ограничења</string>
+    <string name="dlg_sleep_title">Одлагање гашења екрана (минути, 1–120)</string>
+    <string name="dlg_sleep_msg">Екран се гаси N минута после приказа чувара (сада: %1$d мин)</string>
+    <string name="toast_sleep">✅ Екран се гаси %1$d мин после покретања чувара</string>
+    <string name="toast_bad_number">Унесите број</string>
+
+    <string name="toast_starting">⏳ Покретање чувара екрана…</string>
+    <string name="toast_started">✅ Чувар екрана покренут (ускоро се појављује)</string>
+    <string name="toast_start_fail">⚠️ Није могуће принудно покретање чувара\nСачекајте аутоматско или притисните тастер за буђење</string>
+
+    <string name="help_title">Стање / помоћ</string>
+    <string name="help_pkg">Пакет: %1$s</string>
+    <string name="help_device">Уређај: %1$s</string>
+    <string name="help_ip">IP уређаја: %1$s</string>
+    <string name="help_max">Лимит порука: %1$d (FIFO)</string>
+    <string name="help_speed">Брзина померања: %1$d px/s</string>
+    <string name="help_loc">Локација: %1$s (%2$s, %3$s)</string>
+    <string name="help_wake">Тастер за буђење: %1$s</string>
+    <string name="help_content_header">──── Садржај чувара (%1$d) ────</string>
+    <string name="help_more">… укупно %1$d</string>
+    <string name="help_push_header">──── Како послати ────</string>
+    <string name="help_status_cmd">Стање:  curl http://%1$s:%2$d/status</string>
+    <string name="help_clear_cmd">Обриши:  curl -X POST http://%1$s:%2$d/clear</string>
+    <string name="help_discover">Ауто-откривање:  слушајте UDP %1$d (JSON сваких 5 с)</string>
+    <string name="sample_text">здраво</string>
+
+    <string name="dlg_loc_title">Локација (време) — изаберите регион/град</string>
+    <string name="dlg_loc_city">%1$s · изаберите град/округ</string>
+    <string name="dlg_loc_manual">Ручни унос координата</string>
+    <string name="toast_loc">✅ Локација: %1$s/%2$s (%3$s, %4$s)</string>
+    <string name="manual_city_hint">Назив града (готови градови добијају координате)</string>
+    <string name="manual_lat_hint">Географска ширина (може остати празно за готове градове)</string>
+    <string name="manual_lon_hint">Географска дужина (може остати празно за готове градове)</string>
+    <string name="manual_common">Чести градови: %1$s</string>
+    <string name="manual_invalid">Унесите исправан град или ширину/дужину</string>
+
+    <string name="hint_bar">Слање: curl -X POST %1$s/push -H \"Content-Type: application/json\" -d \"{\\\"text\\\":\\\"%2$s\\\"}\" · Стање: curl %1$s/status · Обриши: curl -X POST %1$s/clear · LAN откривање: слушајте UDP %3$d (JSON сваких 5 с)</string>
+    <string name="local_ip_word">IP</string>
+    <string name="back_wake_sub">Тастер за буђење памти тастер даљинског којим се ТВ буди из стања угашеног екрана</string>
+    <string name="back_msgs_sub">Најновије поруке · ред %1$d/%2$d</string>
+    <string name="back_msgs_more">… још %1$d</string>
+    <string name="back_status_hint">OK · детаљна помоћ</string>
+    <string name="back_sleep_running_sub">Чувар ради · тастери поново покрећу тајмер</string>
+    <string name="back_sleep_static_sub">Екран се гаси %1$d с после покретања чувара · тастери поново покрећу тајмер</string>
+    <string name="back_sleep_val">%1$d с</string>
+    <string name="back_wake_big">Буђење</string>
+    <string name="preset_hint">У евиденцији је %1$d градова и округа. Унесите назив града да се координате попуне саме или ручно унесите ширину и дужину</string>
+</resources>

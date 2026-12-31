@@ -1,5 +1,6 @@
 package com.agent.screensaver;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -153,9 +154,15 @@ public class DreamSaver extends DreamService {
      *  手动启动的屏保没有挂起的系统熄屏超时，goToSleep/finish 会让 PowerManagerService
      *  "Waking up from dream"（不睡屏、面板常亮）——所以改为直接关背光 + 黑屏视图，
      *  这是比"断网"浅一档的睡眠档位：面板熄 + 网络保持。 */
+    /** 熄屏倒计时（elapsedRealtime 时间点，0 = 当前没有屏保在计时）：主界面「熄屏延迟」磁贴背面显示还剩多少秒 */
+    public static volatile long sleepDeadlineElapsed = 0L;
+    /** 本次熄屏计时总时长（毫秒）= max(设置分钟, 系统熄屏超时) */
+    public static volatile long sleepDelayMs = 0L;
+
     private final Runnable sleepRunnable = new Runnable() {
         @Override public void run() {
             Log.i(TAG, "熄屏延迟到 -> 黑色视图 + setBacklight(0)（面板熄、网络保持）");
+            sleepDeadlineElapsed = 0L;   // 已到点，倒计时结束
             // 1) 把屏保内容换成纯黑视图（SurfaceFlinger 渲染黑 → 面板显黑）
             try {
                 if (bg != null) bg.setVisibility(View.GONE);
@@ -171,8 +178,8 @@ public class DreamSaver extends DreamService {
                 if (root != null) root.setBackgroundColor(Color.BLACK);
                 if (bg != null) bg.setImageBitmap(null);
             } catch (Throwable t) { Log.e(TAG, "黑屏视图", t); }
-            // 2) MStar 背光直接关到 0（面板熄；网络/系统清醒保持）
-            try { setMstarBacklight(0); } catch (Throwable t) { Log.e(TAG, "setMstarBacklight(0)", t); }
+            // 2) 关背光：MStar 走厂商 tv 服务；其他 SoC 退化为本窗口亮度 0（标准 API）
+            try { setPanelBacklight(0); } catch (Throwable t) { Log.e(TAG, "setPanelBacklight(0)", t); }
             panelDark = true;
             // 3) 不 finish()：dream 保持（系统清醒，网络不断）；等用户按 POWER 唤醒恢复
         }
@@ -189,6 +196,8 @@ public class DreamSaver extends DreamService {
                     android.provider.Settings.System.SCREEN_OFF_TIMEOUT, 240000);
             if (to > delay) delay = to;
         } catch (Throwable ignored) {}
+        sleepDelayMs = delay;
+        sleepDeadlineElapsed = SystemClock.elapsedRealtime() + delay;   // 交互键重新计时 → 磁贴倒计时同步
         main.postDelayed(sleepRunnable, delay);
     }
 
@@ -202,6 +211,7 @@ public class DreamSaver extends DreamService {
         // 关键：让 dream 窗口可交互（去掉 FLAG_NOT_FOCUSABLE），否则按键事件
         // 根本不会派发到本 Service（onKeyDown 是死方法）。
         setInteractive(true);
+        UiCompat.applyDensity(getResources());   // 跨 SoC：dp/sp 密度统一为「短边 / 720」
         setContentView(R.layout.dream);
         bg = (ImageView) findViewById(R.id.bg);
         scroll = (ScrollView) findViewById(R.id.scroll);
@@ -252,6 +262,7 @@ public class DreamSaver extends DreamService {
                     }
                     if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
                             || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || keyCode == KeyEvent.KEYCODE_DEL
+                            || keyCode == KeyEvent.KEYCODE_BUTTON_A
                             || keyCode == KeyEvent.KEYCODE_FORWARD_DEL) {
                         deleteSelected(); return true;
                     }
@@ -326,6 +337,7 @@ public class DreamSaver extends DreamService {
     @Override
     public void onDreamingStopped() {
         dreaming = false;
+        sleepDeadlineElapsed = 0L;   // 退出屏保即取消熄屏计时
         main.removeCallbacks(tick);
         main.removeCallbacks(sleepRunnable);   // 退出屏保即取消熄屏计时
         main.removeCallbacks(hideWakeHint);
@@ -337,22 +349,43 @@ public class DreamSaver extends DreamService {
         super.onDreamingStopped();
     }
 
-    /** 通过 MStar tv 服务直接设置面板背光（0=熄，100=最亮）。
-     *  链路：ServiceManager.getService("tv") -> ITvService$Stub.asInterface
-     *  -> getTvPicture() -> setBacklight(int)。app 无 DEVICE_POWER 权限，系统
-     *  goToSleep/userActivity 会被拒，故用此底层接口：面板熄但网络/系统保持。 */
-    private void setMstarBacklight(int level) {
+    /** 设置面板背光（0=熄，100=最亮）。跨 SoC：
+     *  1) 晨星 MStar 电视：ServiceManager.getService("tv") -> ITvService$Stub.asInterface
+     *     -> getTvPicture() -> setBacklight(int)。app 无 DEVICE_POWER 权限，系统
+     *     goToSleep/userActivity 会被拒，故用此底层接口：面板熄但网络/系统保持。
+     *  2) 其他 SoC（晶晨 / 全志 / 瑞芯微 / 海思 / 联发科 / 联咏 …）：没有统一的厂商背光接口，
+     *     退化为标准 WindowManager 窗口亮度：screenBrightness = 0（BRIGHTNESS_OVERRIDE_OFF），
+     *     恢复时置回 BRIGHTNESS_OVERRIDE_NONE。纯 Android API，无需 root，任何平台可用。 */
+    private void setPanelBacklight(int level) {
+        if (setMstarBacklight(level)) return;
+        try {
+            android.view.Window w = getWindow();
+            if (w == null) return;
+            android.view.WindowManager.LayoutParams lp = w.getAttributes();
+            lp.screenBrightness = level <= 0 ? 0f
+                    : android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+            w.setAttributes(lp);
+            Log.i(TAG, "window screenBrightness(" + level + ") -> " + lp.screenBrightness);
+        } catch (Throwable t) {
+            Log.w(TAG, "window screenBrightness(" + level + ")", t);
+        }
+    }
+
+    /** MStar 厂商背光接口；成功返回 true（非 MStar 机型会抛异常 → 返回 false 走通用回退） */
+    private boolean setMstarBacklight(int level) {
         try {
             Class<?> smClass = Class.forName("android.os.ServiceManager");
             IBinder binder = (IBinder) smClass.getMethod("getService", String.class).invoke(null, "tv");
-            if (binder == null) { Log.w(TAG, "setMstarBacklight: tv service null"); return; }
+            if (binder == null) { Log.w(TAG, "setMstarBacklight: tv service null"); return false; }
             Object itvService = Class.forName("com.mstar.android.tv.ITvService$Stub")
                     .getMethod("asInterface", IBinder.class).invoke(null, binder);
             Object itvPicture = itvService.getClass().getMethod("getTvPicture").invoke(itvService);
             Object r = itvPicture.getClass().getMethod("setBacklight", int.class).invoke(itvPicture, level);
             Log.i(TAG, "setMstarBacklight(" + level + ") -> " + r);
+            return true;
         } catch (Throwable t) {
-            Log.e(TAG, "setMstarBacklight(" + level + ")", t);
+            Log.i(TAG, "setMstarBacklight(" + level + ") 不可用（非 MStar 或接口不同）-> " + t);
+            return false;
         }
     }
 
@@ -362,8 +395,8 @@ public class DreamSaver extends DreamService {
         // 唤醒键按下 → 在 QR 旁显示"已唤醒"提示（3 秒后自动隐藏）
         int wkNow = WakeKey.get(this);
         if (wkNow != 0 && keyCode == wkNow) showWakeHint();
-        // 恢复背光（若之前已 setBacklight(0) 熄屏）
-        try { setMstarBacklight(100); } catch (Throwable t) { Log.e(TAG, "setMstarBacklight(100)", t); }
+        // 恢复背光（若之前已 setPanelBacklight(0) 熄屏）
+        try { setPanelBacklight(100); } catch (Throwable t) { Log.e(TAG, "setPanelBacklight(100)", t); }
         panelDark = false;
         // 恢复屏保内容可见（黑色视图 -> 消息列表）
         try {
@@ -413,6 +446,7 @@ public class DreamSaver extends DreamService {
         if (wakeHint == null) return;
         try {
             main.removeCallbacks(hideWakeHint);
+            wakeHint.setText(Lang.wakeHint(Settings.lang(this)));
             if (wakeIcon != null) wakeIcon.setVisibility(View.VISIBLE);
             wakeHint.setVisibility(View.VISIBLE);
             main.postDelayed(hideWakeHint, 3000L);
@@ -805,7 +839,7 @@ public class DreamSaver extends DreamService {
     }
 
     /** 生成 QR 位图（白底黑码 + 2 模块静区），编码 text。 */
-    private static Bitmap qrBitmap(String text, int size) {
+    public static Bitmap qrBitmap(String text, int size) {
         io.nayuki.qrcodegen.QrCode qr = io.nayuki.qrcodegen.QrCode.encodeText(text, io.nayuki.qrcodegen.QrCode.Ecc.MEDIUM);
         int n = qr.size;
         int quiet = 2;
@@ -842,6 +876,34 @@ public class DreamSaver extends DreamService {
     /** 地点变更后清空缓存，下次刷新用新坐标 */
     public static void invalidateWeather() { cachedWeather = null; }
 
+    /** 缓存是否仍新鲜（主界面磁贴判断要不要后台拉取） */
+    public static boolean weatherFresh() {
+        return cachedWeather != null && System.currentTimeMillis() - weatherTs < WEATHER_TTL;
+    }
+
+    /** 天气数据的获取时间（0 = 尚未获取），供磁贴显示“更新 HH:mm” */
+    public static long weatherTime() { return weatherTs; }
+
+    /** 缓存天气文本（不联网；未加载过返回 null），供主界面磁贴直接显示 */
+    public static String cachedWeatherText() { return cachedWeather; }
+
+    /** 主界面磁贴用：后台线程调用。缓存新鲜直接返回；否则拉取（新浪天气通→open-meteo）并更新缓存 */
+    public static String weatherForTile(Context ctx) {
+        if (weatherFresh()) return cachedWeather;
+        String cityName = Settings.city(ctx);
+        String tq = Settings.tqCode(cityName);
+        String lang = Settings.lang(ctx);
+        String cityShow = PlaceNames.display(cityName, lang);
+        String s = null;
+        if (tq != null) s = fetchTianqitong(cityShow, tq, lang);
+        if (s == null) s = fetchOpenMeteo(cityShow, Settings.lat(ctx), Settings.lon(ctx), lang);
+        if (s != null) {
+            cachedWeather = s;
+            weatherTs = System.currentTimeMillis();
+        }
+        return s;
+    }
+
     private void fetchWeather() {
         long now = System.currentTimeMillis();
         if (cachedWeather != null && now - weatherTs < WEATHER_TTL) {
@@ -852,13 +914,14 @@ public class DreamSaver extends DreamService {
         final double lat = Settings.lat(this), lon = Settings.lon(this);
         final String tq = Settings.tqCode(cityName);
         final String lang = Settings.lang(this);
+        final String cityShow = PlaceNames.display(cityName, lang);
         new Thread(new Runnable() {
             @Override public void run() {
                 String s = null;
                 // 优先新浪天气通（乐视自带天气源，实测比 open-meteo 更贴近当地观测）
-                if (tq != null) s = fetchTianqitong(cityName, tq, lang);
+                if (tq != null) s = fetchTianqitong(cityShow, tq, lang);
                 // 回退 open-meteo（HTTP，电视 OpenSSL 过旧无法握手 TLS1.2）
-                if (s == null) s = fetchOpenMeteo(cityName, lat, lon, lang);
+                if (s == null) s = fetchOpenMeteo(cityShow, lat, lon, lang);
                 if (s != null) {
                     cachedWeather = s;
                     weatherTs = System.currentTimeMillis();
@@ -866,7 +929,7 @@ public class DreamSaver extends DreamService {
                 final String fs = s;
                 main.post(new Runnable() {
                     @Override public void run() {
-                        if (weather != null) weather.setText(fs != null ? fs : cityName + " · --");
+                        if (weather != null) weather.setText(fs != null ? fs : cityShow + " · --");
                     }
                 });
             }

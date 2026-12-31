@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Agent Screensaver</string>
+    <string name="app_title">AGENT Screensaver</string>
+    <string name="status_line">Queue %1$d/%2$d · Location %3$s · Scroll %4$d px/s · %5$s:%6$d</string>
+
+    <string name="tile_lang">Interface language</string>
+    <string name="tile_start">Start screensaver now</string>
+    <string name="tile_capacity">Message capacity</string>
+    <string name="tile_speed">Scroll speed</string>
+    <string name="tile_location">Location</string>
+    <string name="tile_wake">Wake key</string>
+    <string name="tile_status">Status</string>
+    <string name="tile_sleep">Screen-off delay</string>
+    <string name="tile_audio">Slideshow audio</string>
+
+    <string name="lang_sub">6 languages · press 1–6 inside the screensaver</string>
+    <string name="clock_sub">%1$s · OK to start now</string>
+    <string name="queue_sub">Message queue · FIFO drops the oldest</string>
+    <string name="speed_sub">Auto-scroll in screensaver · range 10–200</string>
+    <string name="location_sub">Weather location · OK to change</string>
+    <string name="any_key">Any key</string>
+    <string name="any_key_sub">Not set · any key wakes the screensaver</string>
+    <string name="wake_sub">%1$s · only this key wakes</string>
+    <string name="status_sub">:%1$d · Queue %2$d/%3$d · OK for details</string>
+    <string name="sleep_min">%1$d min</string>
+    <string name="sleep_sub">Auto screen-off after the delay · range 1–120</string>
+    <string name="audio_unlimited">Unlimited</string>
+    <string name="audio_sec">%1$d s</string>
+    <string name="audio_sub">Audio stops, images keep rotating · plays only for the highlighted message</string>
+
+    <string name="start_big">▶ Start now</string>
+    <string name="start_sub">Press OK to start · or wait for the system to start it</string>
+    <string name="no_messages">No messages</string>
+    <string name="no_messages_sub">Push one and the latest shows here live</string>
+    <string name="latest_msg">Latest message · queue %1$d/%2$d</string>
+    <string name="image_message">(image message)</string>
+    <string name="weather_loading">Loading weather…</string>
+    <string name="weather_updated"> · updated %1$s</string>
+
+    <string name="btn_ok">OK</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_reset">Reset</string>
+    <string name="btn_clear">Clear</string>
+
+    <string name="dlg_lang_title">Interface language — also the screensaver language</string>
+    <string name="toast_lang">🌐 Language: %1$s (key %2$d works in the screensaver too)</string>
+
+    <string name="dlg_wake_title">Wake key</string>
+    <string name="dlg_wake_msg">Current: %1$s\n\nReset: press the remote key you want to use as wake key (within 30 s)\nClear: back to any-key wake</string>
+    <string name="toast_wake_prompt">⏳ Press the remote key you want to use as wake key (within 30 s)…</string>
+    <string name="toast_wake_timeout">⏱ Timed out, no wake key set (no key pressed within 30 s)</string>
+    <string name="toast_wake_clear">Wake key cleared</string>
+    <string name="toast_wake_set">✅ Wake key recorded: %1$s (code %2$d)\nSend this key from the IR blaster to wake the screensaver</string>
+
+    <string name="dlg_capacity_title">Message capacity (1–200, FIFO drops the oldest)</string>
+    <string name="dlg_capacity_msg">Current: %1$d</string>
+    <string name="toast_capacity">✅ Message capacity set to %1$d (trimmed by FIFO)</string>
+    <string name="dlg_speed_title">Auto-scroll speed (px/s, 10–200)</string>
+    <string name="dlg_speed_msg">Current: %1$d px/s (higher is faster)</string>
+    <string name="toast_speed">✅ Scroll speed set to %1$d px/s</string>
+    <string name="dlg_audio_title">Slideshow audio duration (seconds, 0–3600)</string>
+    <string name="dlg_audio_msg">Current: %1$d s (0 = unlimited)\nOnly audio stops; images keep rotating</string>
+    <string name="toast_audio">✅ Slideshow audio stops after %1$d s</string>
+    <string name="toast_audio_unlimited">✅ Slideshow audio is unlimited</string>
+    <string name="dlg_sleep_title">Screen-off delay (minutes, 1–120)</string>
+    <string name="dlg_sleep_msg">Turn the screen off N minutes after the screensaver shows (current: %1$d min)</string>
+    <string name="toast_sleep">✅ Screen turns off %1$d min after the screensaver starts</string>
+    <string name="toast_bad_number">Please enter a number</string>
+
+    <string name="toast_starting">⏳ Starting the screensaver…</string>
+    <string name="toast_started">✅ Screensaver triggered (it should appear shortly)</string>
+    <string name="toast_start_fail">⚠️ Could not force-start the screensaver\nWait for it to start automatically, or press the wake key</string>
+
+    <string name="help_title">Status / Help</string>
+    <string name="help_pkg">Package: %1$s</string>
+    <string name="help_device">Device: %1$s</string>
+    <string name="help_ip">Local IP: %1$s</string>
+    <string name="help_max">Message limit: %1$d (FIFO)</string>
+    <string name="help_speed">Scroll speed: %1$d px/s</string>
+    <string name="help_loc">Location: %1$s (%2$s, %3$s)</string>
+    <string name="help_wake">Wake key: %1$s</string>
+    <string name="help_content_header">──── Current screensaver content (%1$d) ────</string>
+    <string name="help_more">… %1$d in total</string>
+    <string name="help_push_header">──── How to push ────</string>
+    <string name="help_status_cmd">Status:  curl http://%1$s:%2$d/status</string>
+    <string name="help_clear_cmd">Clear:  curl -X POST http://%1$s:%2$d/clear</string>
+    <string name="help_discover">Auto-discovery:  listen on UDP %1$d (broadcast every 5 s: {type:agentdream,...})</string>
+    <string name="sample_text">hello</string>
+
+    <string name="dlg_loc_title">Location (weather) — choose province/municipality</string>
+    <string name="dlg_loc_city">%1$s · choose city/district</string>
+    <string name="dlg_loc_manual">Enter latitude/longitude manually</string>
+    <string name="toast_loc">✅ Location: %1$s/%2$s (%3$s, %4$s)</string>
+    <string name="manual_city_hint">City name (preset cities fill in coordinates)</string>
+    <string name="manual_lat_hint">Latitude (leave blank for preset cities)</string>
+    <string name="manual_lon_hint">Longitude (leave blank for preset cities)</string>
+    <string name="manual_common">Common cities: %1$s</string>
+    <string name="manual_invalid">Enter a valid city name or latitude/longitude</string>
+
+    <string name="hint_bar">Push: curl -X POST %1$s/push -H \"Content-Type: application/json\" -d \"{\\\"text\\\":\\\"%2$s\\\"}\" · Status: curl %1$s/status · Clear: curl -X POST %1$s/clear · LAN discovery: listen on UDP %3$d (one JSON broadcast every 5 s)</string>
+    <string name="local_ip_word">your IP</string>
+    <string name="back_wake_sub">The wake key records the remote key that wakes the TV from screen-off</string>
+    <string name="back_msgs_sub">Latest messages · queue %1$d/%2$d</string>
+    <string name="back_msgs_more">… %1$d more</string>
+    <string name="back_status_hint">OK · full details</string>
+    <string name="back_sleep_running_sub">Screensaver running · keys restart the timer</string>
+    <string name="back_sleep_static_sub">Turns off %1$d s after the screensaver starts · keys restart the timer</string>
+    <string name="back_sleep_val">%1$d s</string>
+    <string name="back_wake_big">Wake key</string>
+    <string name="preset_hint">%1$d preset cities/districts: type a city name to fill in coordinates, or enter latitude/longitude manually</string>
+</resources>

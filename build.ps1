@@ -37,7 +37,8 @@ Write-Output "=== 3/6 d8 转 dex ==="
 Push-Location $Build
 # 类文件路径写入响应文件，用 @file 传给 d8（77+ 个绝对路径会超出 Windows 命令行长度限制）
 (Get-ChildItem "$Build\classes" -Recurse -Filter "*.class" | ForEach-Object { $_.FullName }) | Set-Content "$Build\classpath.txt"
-& $D8 --release --min-api 18 --lib $Jar --output "$Build\dex" "@$Build\classpath.txt" 2>&1 | ForEach-Object { $_.ToString() }
+# min-api 17 = Android 4.2（与 AndroidManifest 的 minSdkVersion 一致）
+& $D8 --release --min-api 17 --lib $Jar --output "$Build\dex" "@$Build\classpath.txt" 2>&1 | ForEach-Object { $_.ToString() }
 Pop-Location
 if($LASTEXITCODE -ne 0){ throw "d8 失败 exit=$LASTEXITCODE" }
 $dex = Get-ChildItem "$Build\dex" -Filter "classes*.dex" | Select-Object -First 1
@@ -55,7 +56,8 @@ Write-Output "=== 5/6 zipalign ==="
 if($LASTEXITCODE -ne 0){ throw "zipalign 失败" }
 
 Write-Output "=== 6/6 apksigner 签名 ==="
-& $Apksigner sign --v1-signing-enabled true --v2-signing-enabled false --ks $Ks --ks-pass pass:android --key-pass pass:android --out "$Build\AgentScreensaver.apk" "$Build\aligned.apk" 2>&1 | ForEach-Object { $_.ToString() }
+# v1 给 Android 4.2–6.0，v2/v3 给 Android 7.0+（新盒子更严格），一次签名同时兼容
+& $Apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks $Ks --ks-pass pass:android --key-pass pass:android --out "$Build\AgentScreensaver.apk" "$Build\aligned.apk" 2>&1 | ForEach-Object { $_.ToString() }
 if($LASTEXITCODE -ne 0){ throw "apksigner 失败" }
 
 Write-Output "=== 校验条目名（必须为 classes.dex）==="

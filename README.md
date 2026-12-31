@@ -14,7 +14,8 @@
 | 内存 | 1.5 GB RAM（实测） |
 | 系统 | Android 4.3（API 18） |
 | 屏幕 | 1920×1080 @ 240 dpi |
-| 通用要求 | Android 4.3+（API 18+），支持 DreamService 屏保框架，需 root（安装 / 开机自启 / 触发屏保） |
+| 通用要求 | Android 4.2+（API 17+，`minSdk 17` / `targetSdk 25`），支持 DreamService 屏保框架，需 root（安装 / 开机自启 / 触发屏保） |
+| 屏幕 / 芯片适配 | 界面密度按「屏幕短边 ÷ 720」统一换算（`UiCompat`），不依赖固件上报的 dpi；纯 Java、无 native 库，不限 CPU 架构与 SoC |
 
 > 其他 Android 电视只要满足「Android 4.3+、支持 DreamService、可 root」即可使用（未逐一验证）。
 
@@ -47,6 +48,14 @@
 ### 主要能力
 
 - **WP8 Metro 风格磁贴界面** — 3 列 × 3 行共 9 个彩色磁贴，DPAD 十字键导航，浮出 + 投影动画
+- **Metro 实时磁贴 + 自动翻面** — 带背面的 6 个磁贴每 5s 轮流 3D 翻面：
+  - 开始屏保：正面是实时时钟 + 日期，背面是「立即开始」说明
+  - 消息容量：正面是 `2/30`，背面是最新两条消息
+  - 地点：正面是地名，背面是天气详情（温度 / 天气 / 体感 / 更新时间）
+  - 唤醒键：正面是键码，背面说明唤醒键的用途
+  - 状态：正面是 IP 与队列，背面是 HTTP 接口清单（`GET /status`、`POST /push`、`POST /clear`、`GET /skill`）+ 扫码 QR + skill 地址
+  - 熄屏延迟：正面是设定值，背面是距熄屏的剩余秒数（屏保计时中实时倒数）
+- **多语言界面** — 中文 / English / Русский / Српски / Español / Deutsch 共 6 种语言：主界面、设置对话框、磁贴正反面、帮助与状态、屏保里的日期 / 星期 / 天气描述，以及省市地名（`PlaceNames`，78 个省市 × 6 种语言）全部本地化。在主界面点「界面语言」磁贴切换，或在屏保内直接按遥控器数字键 `1`–`6`
 - **局域网 HTTP 推送** — 端口 `8899`，`curl` 一行命令推文字 / 颜色 / 图片 / 幻灯片 / 音频
 - **UDP 自动发现** — 每 5s 广播一条 JSON（`type:"agentdream"`），局域网内任意设备自动发现
 - **消息队列（FIFO）** — 默认 30 条，可设 1–200，超出丢最旧；列表纵向显示，自动 / 手动滚动
@@ -137,6 +146,9 @@ AgentScreensaver-src/        # Android 源码（java + res + assets）
     TileGridView.java        # GridView 子类（选中磁贴最上层）
     MsgStore.java            # 消息队列
     Settings.java            # 偏好设置（语言/上限/速度/地点/唤醒键/轮播音频时长）
+    Lang.java                # 语言（zh/en/ru/sr/es/de）：切换、日期与天气描述的本地化
+    PlaceNames.java          # 省市地名 6 语言对照（78 条）
+    UiCompat.java            # 跨 SoC / 分辨率适配（UI 密度 = 短边 / 720）
 build.ps1                    # 构建脚本（aapt + javac + d8 + apk 打包）
 build-out/AgentScreensaver.apk   # 构建产物
 docs/                        # 截图 / 素材

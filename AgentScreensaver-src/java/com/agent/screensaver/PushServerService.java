@@ -440,7 +440,7 @@ public class PushServerService extends Service {
                         + ",\"codes\":" + cs
                         + ",\"ts\":" + (m != null ? m.ts : 0)
                         + ",\"wakeKey\":" + wk
-                        + ",\"wakeKeyName\":" + JSONObject.quote(wk != 0 ? WakeKey.name(wk) : "")
+                        + ",\"wakeKeyName\":" + JSONObject.quote(wk != 0 ? WakeKey.name(Settings.lang(this), wk) : "")
                         + ",\"scrollSpeed\":" + Settings.scrollSpeed(this)
                         + ",\"city\":" + JSONObject.quote(Settings.city(this))
                         + ",\"audioSec\":" + Settings.audioSec(this)

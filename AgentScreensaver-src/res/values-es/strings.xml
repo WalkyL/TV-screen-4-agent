@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Agent Protector de pantalla</string>
+    <string name="app_title">AGENT Protector de pantalla</string>
+    <string name="status_line">Cola %1$d/%2$d · Ubicación %3$s · Desplazamiento %4$d px/s · %5$s:%6$d</string>
+
+    <string name="tile_lang">Idioma de la interfaz</string>
+    <string name="tile_start">Iniciar el protector ahora</string>
+    <string name="tile_capacity">Capacidad de mensajes</string>
+    <string name="tile_speed">Velocidad de desplazamiento</string>
+    <string name="tile_location">Ubicación</string>
+    <string name="tile_wake">Tecla de activación</string>
+    <string name="tile_status">Estado</string>
+    <string name="tile_sleep">Retardo de apagado</string>
+    <string name="tile_audio">Audio de la presentación</string>
+
+    <string name="lang_sub">6 idiomas · teclas 1–6 en el protector</string>
+    <string name="clock_sub">%1$s · OK para iniciar ahora</string>
+    <string name="queue_sub">Cola de mensajes · FIFO descarta los más antiguos</string>
+    <string name="speed_sub">Desplazamiento automático · rango 10–200</string>
+    <string name="location_sub">Ubicación del tiempo · OK para cambiar</string>
+    <string name="any_key">Cualquier tecla</string>
+    <string name="any_key_sub">Sin configurar · cualquier tecla activa el protector</string>
+    <string name="wake_sub">%1$s · solo esta tecla activa</string>
+    <string name="status_sub">:%1$d · Cola %2$d/%3$d · OK para ver detalles</string>
+    <string name="sleep_min">%1$d min</string>
+    <string name="sleep_sub">Apagado automático de la pantalla · rango 1–120</string>
+    <string name="audio_unlimited">Sin límite</string>
+    <string name="audio_sec">%1$d s</string>
+    <string name="audio_sub">El audio se detiene, las imágenes siguen · solo para el mensaje resaltado</string>
+
+    <string name="start_big">▶ Iniciar ahora</string>
+    <string name="start_sub">Pulse OK para iniciar · o espere al inicio automático</string>
+    <string name="no_messages">Sin mensajes</string>
+    <string name="no_messages_sub">Envíe uno y aquí verá el último en vivo</string>
+    <string name="latest_msg">Último mensaje · cola %1$d/%2$d</string>
+    <string name="image_message">(mensaje con imagen)</string>
+    <string name="weather_loading">Cargando el tiempo…</string>
+    <string name="weather_updated"> · actualizado %1$s</string>
+
+    <string name="btn_ok">Aceptar</string>
+    <string name="btn_cancel">Cancelar</string>
+    <string name="btn_reset">Reconfigurar</string>
+    <string name="btn_clear">Borrar</string>
+
+    <string name="dlg_lang_title">Idioma de la interfaz — también del protector de pantalla</string>
+    <string name="toast_lang">🌐 Idioma: %1$s (la tecla %2$d funciona también en el protector)</string>
+
+    <string name="dlg_wake_title">Tecla de activación</string>
+    <string name="dlg_wake_msg">Actual: %1$s\n\nReconfigurar: pulse en el mando la tecla deseada (en 30 s)\nBorrar: vuelve a activarse con cualquier tecla</string>
+    <string name="toast_wake_prompt">⏳ Pulse en el mando la tecla que quiera usar para activar (en 30 s)…</string>
+    <string name="toast_wake_timeout">⏱ Tiempo agotado, no se configuró la tecla (sin pulsación en 30 s)</string>
+    <string name="toast_wake_clear">Tecla de activación borrada</string>
+    <string name="toast_wake_set">✅ Tecla de activación: %1$s (código %2$d)\nEnvíela con el emisor IR para activar el protector</string>
+
+    <string name="dlg_capacity_title">Capacidad de mensajes (1–200, FIFO descarta los más antiguos)</string>
+    <string name="dlg_capacity_msg">Actual: %1$d</string>
+    <string name="toast_capacity">✅ Capacidad fijada en %1$d (ajustada por FIFO)</string>
+    <string name="dlg_speed_title">Velocidad de desplazamiento (px/s, 10–200)</string>
+    <string name="dlg_speed_msg">Actual: %1$d px/s (mayor es más rápido)</string>
+    <string name="toast_speed">✅ Velocidad de desplazamiento: %1$d px/s</string>
+    <string name="dlg_audio_title">Duración del audio de la presentación (segundos, 0–3600)</string>
+    <string name="dlg_audio_msg">Actual: %1$d s (0 = sin límite)\nSolo se detiene el audio; las imágenes siguen</string>
+    <string name="toast_audio">✅ El audio de la presentación se detiene a los %1$d s</string>
+    <string name="toast_audio_unlimited">✅ El audio de la presentación es sin límite</string>
+    <string name="dlg_sleep_title">Retardo de apagado de pantalla (minutos, 1–120)</string>
+    <string name="dlg_sleep_msg">La pantalla se apaga N minutos después del protector (actual: %1$d min)</string>
+    <string name="toast_sleep">✅ La pantalla se apagará %1$d min después del protector</string>
+    <string name="toast_bad_number">Introduzca un número</string>
+
+    <string name="toast_starting">⏳ Iniciando el protector de pantalla…</string>
+    <string name="toast_started">✅ Protector iniciado (aparecerá en breve)</string>
+    <string name="toast_start_fail">⚠️ No se pudo forzar el inicio del protector\nEspere al inicio automático o pulse la tecla de activación</string>
+
+    <string name="help_title">Estado / ayuda</string>
+    <string name="help_pkg">Paquete: %1$s</string>
+    <string name="help_device">Dispositivo: %1$s</string>
+    <string name="help_ip">IP local: %1$s</string>
+    <string name="help_max">Límite de mensajes: %1$d (FIFO)</string>
+    <string name="help_speed">Velocidad de desplazamiento: %1$d px/s</string>
+    <string name="help_loc">Ubicación: %1$s (%2$s, %3$s)</string>
+    <string name="help_wake">Tecla de activación: %1$s</string>
+    <string name="help_content_header">──── Contenido actual del protector (%1$d) ────</string>
+    <string name="help_more">… %1$d en total</string>
+    <string name="help_push_header">──── Cómo enviar ────</string>
+    <string name="help_status_cmd">Estado:  curl http://%1$s:%2$d/status</string>
+    <string name="help_clear_cmd">Borrar:  curl -X POST http://%1$s:%2$d/clear</string>
+    <string name="help_discover">Descubrimiento:  escuche UDP %1$d (JSON cada 5 s)</string>
+    <string name="sample_text">hola</string>
+
+    <string name="dlg_loc_title">Ubicación (tiempo) — elija provincia/municipio</string>
+    <string name="dlg_loc_city">%1$s · elija ciudad/distrito</string>
+    <string name="dlg_loc_manual">Introducir latitud/longitud</string>
+    <string name="toast_loc">✅ Ubicación: %1$s/%2$s (%3$s, %4$s)</string>
+    <string name="manual_city_hint">Nombre de ciudad (las predefinidas rellenan las coordenadas)</string>
+    <string name="manual_lat_hint">Latitud (vacío para ciudades predefinidas)</string>
+    <string name="manual_lon_hint">Longitud (vacío para ciudades predefinidas)</string>
+    <string name="manual_common">Ciudades comunes: %1$s</string>
+    <string name="manual_invalid">Introduzca una ciudad válida o latitud/longitud</string>
+
+    <string name="hint_bar">Enviar: curl -X POST %1$s/push -H \"Content-Type: application/json\" -d \"{\\\"text\\\":\\\"%2$s\\\"}\" · Estado: curl %1$s/status · Borrar: curl -X POST %1$s/clear · Descubrimiento LAN: escuche UDP %3$d (JSON cada 5 s)</string>
+    <string name="local_ip_word">tu IP</string>
+    <string name="back_wake_sub">La tecla de activación guarda la tecla del mando que enciende la pantalla desde el apagado</string>
+    <string name="back_msgs_sub">Últimos mensajes · cola %1$d/%2$d</string>
+    <string name="back_msgs_more">… %1$d más</string>
+    <string name="back_status_hint">OK · ayuda completa</string>
+    <string name="back_sleep_running_sub">Protector activo · las teclas reinician el temporizador</string>
+    <string name="back_sleep_static_sub">La pantalla se apaga %1$d s después de iniciar el protector · las teclas reinician el temporizador</string>
+    <string name="back_sleep_val">%1$d s</string>
+    <string name="back_wake_big">Activar</string>
+    <string name="preset_hint">%1$d ciudades/distritos precargados: escribe un nombre para rellenar las coordenadas o introduce latitud/longitud a mano</string>
+</resources>

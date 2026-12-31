@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Agent Bildschirmschoner</string>
+    <string name="app_title">AGENT Bildschirmschoner</string>
+    <string name="status_line">Warteschlange %1$d/%2$d · Ort %3$s · Scrollen %4$d px/s · %5$s:%6$d</string>
+
+    <string name="tile_lang">Oberflächensprache</string>
+    <string name="tile_start">Bildschirmschoner sofort starten</string>
+    <string name="tile_capacity">Nachrichtenspeicher</string>
+    <string name="tile_speed">Scrollgeschwindigkeit</string>
+    <string name="tile_location">Ort</string>
+    <string name="tile_wake">Aufwecktaste</string>
+    <string name="tile_status">Status</string>
+    <string name="tile_sleep">Bildschirm-aus-Verzögerung</string>
+    <string name="tile_audio">Diashow-Audio</string>
+
+    <string name="lang_sub">6 Sprachen · Tasten 1–6 im Bildschirmschoner</string>
+    <string name="clock_sub">%1$s · OK zum Sofortstart</string>
+    <string name="queue_sub">Nachrichtenwarteschlange · FIFO verwirft die ältesten</string>
+    <string name="speed_sub">Automatisches Scrollen · Bereich 10–200</string>
+    <string name="location_sub">Wetterort · OK zum Ändern</string>
+    <string name="any_key">Beliebige Taste</string>
+    <string name="any_key_sub">Nicht festgelegt · beliebige Taste weckt</string>
+    <string name="wake_sub">%1$s · nur diese Taste weckt</string>
+    <string name="status_sub">:%1$d · Warteschlange %2$d/%3$d · OK für Details</string>
+    <string name="sleep_min">%1$d Min.</string>
+    <string name="sleep_sub">Automatisches Ausschalten nach der Verzögerung · Bereich 1–120</string>
+    <string name="audio_unlimited">Unbegrenzt</string>
+    <string name="audio_sec">%1$d s</string>
+    <string name="audio_sub">Ton stoppt, Bilder laufen weiter · nur bei hervorgehobener Nachricht</string>
+
+    <string name="start_big">▶ Jetzt starten</string>
+    <string name="start_sub">OK drücken zum Starten · oder auf den automatischen Start warten</string>
+    <string name="no_messages">Keine Nachrichten</string>
+    <string name="no_messages_sub">Senden Sie eine – die neueste erscheint hier live</string>
+    <string name="latest_msg">Neueste Nachricht · Warteschlange %1$d/%2$d</string>
+    <string name="image_message">(Bildnachricht)</string>
+    <string name="weather_loading">Wetter wird geladen…</string>
+    <string name="weather_updated"> · aktualisiert %1$s</string>
+
+    <string name="btn_ok">OK</string>
+    <string name="btn_cancel">Abbrechen</string>
+    <string name="btn_reset">Neu festlegen</string>
+    <string name="btn_clear">Löschen</string>
+
+    <string name="dlg_lang_title">Oberflächensprache — gilt auch für den Bildschirmschoner</string>
+    <string name="toast_lang">🌐 Sprache: %1$s (Taste %2$d wirkt auch im Bildschirmschoner)</string>
+
+    <string name="dlg_wake_title">Aufwecktaste</string>
+    <string name="dlg_wake_msg">Aktuell: %1$s\n\nNeu festlegen: gewünschte Taste auf der Fernbedienung drücken (innerhalb von 30 s)\nLöschen: wieder jede Taste weckt</string>
+    <string name="toast_wake_prompt">⏳ Drücken Sie auf der Fernbedienung die gewünschte Aufwecktaste (innerhalb von 30 s)…</string>
+    <string name="toast_wake_timeout">⏱ Zeit abgelaufen, keine Aufwecktaste gesetzt (30 s ohne Tastendruck)</string>
+    <string name="toast_wake_clear">Aufwecktaste gelöscht</string>
+    <string name="toast_wake_set">✅ Aufwecktaste: %1$s (Code %2$d)\nMit dem IR-Sender senden, um den Bildschirmschoner zu wecken</string>
+
+    <string name="dlg_capacity_title">Nachrichtenspeicher (1–200, FIFO verwirft die ältesten)</string>
+    <string name="dlg_capacity_msg">Aktuell: %1$d</string>
+    <string name="toast_capacity">✅ Speicher auf %1$d gesetzt (per FIFO gekürzt)</string>
+    <string name="dlg_speed_title">Scrollgeschwindigkeit (px/s, 10–200)</string>
+    <string name="dlg_speed_msg">Aktuell: %1$d px/s (höher = schneller)</string>
+    <string name="toast_speed">✅ Scrollgeschwindigkeit: %1$d px/s</string>
+    <string name="dlg_audio_title">Dauer des Diashow-Audios (Sekunden, 0–3600)</string>
+    <string name="dlg_audio_msg">Aktuell: %1$d s (0 = unbegrenzt)\nNur der Ton stoppt, Bilder laufen weiter</string>
+    <string name="toast_audio">✅ Diashow-Audio stoppt nach %1$d s</string>
+    <string name="toast_audio_unlimited">✅ Diashow-Audio unbegrenzt</string>
+    <string name="dlg_sleep_title">Verzögerung für Bildschirm aus (Minuten, 1–120)</string>
+    <string name="dlg_sleep_msg">Bildschirm schaltet N Minuten nach Anzeige des Schoners aus (aktuell: %1$d Min.)</string>
+    <string name="toast_sleep">✅ Bildschirm schaltet %1$d Min. nach dem Schoner aus</string>
+    <string name="toast_bad_number">Bitte eine Zahl eingeben</string>
+
+    <string name="toast_starting">⏳ Bildschirmschoner wird gestartet…</string>
+    <string name="toast_started">✅ Bildschirmschoner ausgelöst (erscheint in Kürze)</string>
+    <string name="toast_start_fail">⚠️ Bildschirmschoner konnte nicht erzwungen gestartet werden\nAuf automatischen Start warten oder Aufwecktaste drücken</string>
+
+    <string name="help_title">Status / Hilfe</string>
+    <string name="help_pkg">Paket: %1$s</string>
+    <string name="help_device">Gerät: %1$s</string>
+    <string name="help_ip">Lokale IP: %1$s</string>
+    <string name="help_max">Nachrichtenlimit: %1$d (FIFO)</string>
+    <string name="help_speed">Scrollgeschwindigkeit: %1$d px/s</string>
+    <string name="help_loc">Ort: %1$s (%2$s, %3$s)</string>
+    <string name="help_wake">Aufwecktaste: %1$s</string>
+    <string name="help_content_header">──── Aktueller Inhalt des Schoners (%1$d) ────</string>
+    <string name="help_more">… insgesamt %1$d</string>
+    <string name="help_push_header">──── So senden Sie ────</string>
+    <string name="help_status_cmd">Status:  curl http://%1$s:%2$d/status</string>
+    <string name="help_clear_cmd">Löschen:  curl -X POST http://%1$s:%2$d/clear</string>
+    <string name="help_discover">Auto-Erkennung:  UDP %1$d abhören (alle 5 s ein JSON-Broadcast)</string>
+    <string name="sample_text">hallo</string>
+
+    <string name="dlg_loc_title">Ort (Wetter) — Provinz/Stadt wählen</string>
+    <string name="dlg_loc_city">%1$s · Stadt/Bezirk wählen</string>
+    <string name="dlg_loc_manual">Koordinaten manuell eingeben</string>
+    <string name="toast_loc">✅ Ort: %1$s/%2$s (%3$s, %4$s)</string>
+    <string name="manual_city_hint">Stadtname (voreingestellte Städte füllen die Koordinaten)</string>
+    <string name="manual_lat_hint">Breitengrad (bei voreingestellten Städten leer lassen)</string>
+    <string name="manual_lon_hint">Längengrad (bei voreingestellten Städten leer lassen)</string>
+    <string name="manual_common">Häufige Städte: %1$s</string>
+    <string name="manual_invalid">Bitte gültigen Stadtnamen oder Breiten-/Längengrad eingeben</string>
+
+    <string name="hint_bar">Senden: curl -X POST %1$s/push -H \"Content-Type: application/json\" -d \"{\\\"text\\\":\\\"%2$s\\\"}\" · Status: curl %1$s/status · Leeren: curl -X POST %1$s/clear · LAN-Erkennung: UDP %3$d abhören (alle 5 s ein JSON)</string>
+    <string name="local_ip_word">deine IP</string>
+    <string name="back_wake_sub">Die Aufwecktaste merkt sich die Fernbedienungstaste, die den TV aus dem ausgeschalteten Bildschirm weckt</string>
+    <string name="back_msgs_sub">Neueste Nachrichten · Warteschlange %1$d/%2$d</string>
+    <string name="back_msgs_more">… %1$d weitere</string>
+    <string name="back_status_hint">OK · ausführliche Hilfe</string>
+    <string name="back_sleep_running_sub">Schoner läuft · Tasten starten den Timer neu</string>
+    <string name="back_sleep_static_sub">Bildschirm aus %1$d s nach Start des Schoners · Tasten starten den Timer neu</string>
+    <string name="back_sleep_val">%1$d s</string>
+    <string name="back_wake_big">Aufwecken</string>
+    <string name="preset_hint">%1$d Städte/Bezirke hinterlegt: Stadtnamen eingeben — Koordinaten werden automatisch gefüllt, oder Breite/Länge von Hand eingeben</string>
+</resources>

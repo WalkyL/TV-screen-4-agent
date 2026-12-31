@@ -27,11 +27,23 @@ public class MsgStore {
 
     private MsgStore() {}
 
-    /** 队列变更监听（推送/清空时回调，用于刷新屏保列表） */
+    /** 队列变更监听（推送/清空时回调，用于刷新屏保列表与主界面实时磁贴） */
     public interface Listener { void onChanged(); }
-    private static Listener listener;
-    public static void setListener(Listener l) { listener = l; }
-    private static void notifyChanged() { if (listener != null) listener.onChanged(); }
+    /** 多个监听者共存：主界面磁贴（实时）与屏保列表（DreamSaver）可能同时注册 */
+    private static final java.util.List<Listener> listeners =
+            new java.util.concurrent.CopyOnWriteArrayList<Listener>();
+    /** 兼容旧调用：替换全部监听者（屏保进入时调用） */
+    public static void setListener(Listener l) {
+        listeners.clear();
+        if (l != null) listeners.add(l);
+    }
+    public static void addListener(Listener l) { if (l != null && !listeners.contains(l)) listeners.add(l); }
+    public static void removeListener(Listener l) { listeners.remove(l); }
+    private static void notifyChanged() {
+        for (Listener l : listeners) {
+            try { l.onChanged(); } catch (Throwable ignored) {}
+        }
+    }
 
     public static synchronized SharedPreferences pref(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
