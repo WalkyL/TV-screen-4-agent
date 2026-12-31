@@ -44,6 +44,9 @@ import org.xmlpull.v1.XmlPullParser;
 /** 组合屏保：消息列表（可滚动）+ 右下角小号时间/日期/天气 */
 public class DreamSaver extends DreamService {
     private static final String TAG = "AgentDream";
+    /** 屏保启动时通知 MainActivity 退出：屏保窗口覆盖其上，若不退出，
+     *  finish() 后会露出黑屏的 MainActivity，阻止面板真正熄屏 */
+    public static final String ACTION_FINISH_MAIN = "com.agent.screensaver.FINISH_MAIN";
     private static final long TICK_MS = 60000L;         // 每分钟刷新日期
     private static final long WEATHER_TTL = 10 * 60000L; // 天气缓存 10 分钟
 
@@ -152,7 +155,9 @@ public class DreamSaver extends DreamService {
     public void onAttachedToWindow() {
         super.onAttachedToWindow();
         setFullscreen(true);
-        setScreenBright(true);
+        // 不要 setScreenBright(true)：它设置 FLAG_KEEP_SCREEN_ON，屏保结束后
+        // 该标志可能残留，阻止面板真正熄屏（屏保能触发/能 finish，但面板常亮）。
+        setScreenBright(false);
         // 关键：让 dream 窗口可交互（去掉 FLAG_NOT_FOCUSABLE），否则按键事件
         // 根本不会派发到本 Service（onKeyDown 是死方法）。
         setInteractive(true);
@@ -253,6 +258,11 @@ public class DreamSaver extends DreamService {
     public void onDreamingStarted() {
         super.onDreamingStarted();
         dreaming = true;
+        // 屏保启动：通知 MainActivity 退出，避免 finish() 后露出黑屏的 MainActivity
+        // 阻止面板真正熄屏（MainActivity 在屏保窗口之下，须先撤走）
+        try {
+            sendBroadcast(new android.content.Intent(ACTION_FINISH_MAIN));
+        } catch (Throwable t) { Log.e(TAG, "sendBroadcast FINISH_MAIN", t); }
         refresh();
         main.removeCallbacks(tick);
         main.postDelayed(tick, TICK_MS);

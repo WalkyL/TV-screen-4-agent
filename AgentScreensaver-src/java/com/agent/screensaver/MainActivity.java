@@ -2,8 +2,11 @@ package com.agent.screensaver;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -63,6 +66,13 @@ public class MainActivity extends Activity {
     private View selectedTile;            // 当前浮出的磁贴
     private int selectedPos = -1;         // 当前浮出磁贴的位置
     private static final float SELECT_SCALE = 1.05f; // 选中浮出放大倍数
+    /** 屏保启动时收到通知 → 退出本页：屏保窗口覆盖其上，若不退出，
+     *  finish() 后会露出黑屏的本页，阻止面板真正熄屏 */
+    private final BroadcastReceiver finishOnDream = new BroadcastReceiver() {
+        @Override public void onReceive(Context ctx, Intent it) {
+            try { finish(); } catch (Throwable t) { Log.e("MainActivity", "finish", t); }
+        }
+    };
     private final Runnable timeout = new Runnable() {
         @Override public void run() {
             capturing = false;
@@ -77,6 +87,10 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.main);
         startService(new Intent(this, PushServerService.class));
+        // 屏保启动时自动退出本页（否则屏保 finish() 后露出黑屏本页，阻止面板熄屏）
+        try {
+            registerReceiver(finishOnDream, new IntentFilter(DreamSaver.ACTION_FINISH_MAIN));
+        } catch (Throwable t) { Log.e("MainActivity", "registerReceiver", t); }
 
         final TileGridView grid = (TileGridView) findViewById(R.id.tileGrid);
         adapter = new TileAdapter();
@@ -498,6 +512,12 @@ public class MainActivity extends Activity {
         super.onResume();
         startService(new Intent(this, PushServerService.class));
         refresh();
+    }
+
+    @Override
+    protected void onDestroy() {
+        try { unregisterReceiver(finishOnDream); } catch (Throwable ignored) {}
+        super.onDestroy();
     }
 
     private void refresh() {
