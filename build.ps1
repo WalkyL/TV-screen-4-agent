@@ -35,7 +35,9 @@ if($LASTEXITCODE -ne 0){ throw "javac 失败 exit=$LASTEXITCODE" }
 
 Write-Output "=== 3/6 d8 转 dex ==="
 Push-Location $Build
-& $D8 --release --min-api 18 --lib $Jar --output "$Build\dex" (Get-ChildItem "$Build\classes" -Recurse -Filter "*.class" | ForEach-Object { $_.FullName }) 2>&1 | ForEach-Object { $_.ToString() }
+# 类文件路径写入响应文件，用 @file 传给 d8（77+ 个绝对路径会超出 Windows 命令行长度限制）
+(Get-ChildItem "$Build\classes" -Recurse -Filter "*.class" | ForEach-Object { $_.FullName }) | Set-Content "$Build\classpath.txt"
+& $D8 --release --min-api 18 --lib $Jar --output "$Build\dex" "@$Build\classpath.txt" 2>&1 | ForEach-Object { $_.ToString() }
 Pop-Location
 if($LASTEXITCODE -ne 0){ throw "d8 失败 exit=$LASTEXITCODE" }
 $dex = Get-ChildItem "$Build\dex" -Filter "classes*.dex" | Select-Object -First 1

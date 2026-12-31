@@ -201,6 +201,11 @@ public class DreamSaver extends DreamService {
         skillUrlTv = (TextView) findViewById(R.id.tv_skill_url);
         qr = (ImageView) findViewById(R.id.qr);
         wakeHint = (TextView) findViewById(R.id.wake_hint);
+        // 发射图标：PNG 是 96px 默认密度，缩小到 16dp 与文字匹配
+        try {
+            android.graphics.drawable.Drawable[] ds = wakeHint.getCompoundDrawables();
+            if (ds != null && ds[0] != null) ds[0].setBounds(0, 0, dp(16), dp(16));
+        } catch (Throwable t) { Log.e(TAG, "wakeHint icon size", t); }
 
         // IR 唤醒 + 上下滚动 + HOME/返回退出
         final View.OnKeyListener keyL = new View.OnKeyListener() {

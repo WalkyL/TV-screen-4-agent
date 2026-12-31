@@ -98,11 +98,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="12dp"
-                        android:maxLines="2"
+                        android:maxLines="1"
+                        android:gravity="center_vertical"
+                        android:drawableStart="@drawable/wake_icon"
+                        android:drawablePadding="6dp"
                         android:textSize="14sp"
                         android:textColor="#99FFFFFF"
                         android:visibility="gone"
-                        android:text="已唤醒"/>
+                        android:text="唤醒"/>
 
                     <ImageView
                         android:id="@+id/qr"
