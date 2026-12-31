@@ -139,7 +139,7 @@ curl -X POST http://192.168.1.37:8899/clear
 | # | 磁贴（WP8 accent 色） | 功能 |
 |---|---|---|
 | 0 | **界面语言** #D24726 | 国旗列表选屏保显示语言（中/英/俄/塞/西/德） |
-| 1 | **立即开始屏保** #68217A | 手动触发屏保：先试反射 `testDream()` / `dream()`（本机被拒：WRITE_DREAM_STATE 是 signature 权限），失败后走 su 兜底：`service call dreams 1`（**必须 root**；首次会弹 SuperSU 授权框，点「授权」；建议取消勾选「再次询问」=永久授权）。注：本机 Android 4.3 实测 `dreams 1` 即直接进屏保；不要先调 `dreams 3`（会 Nap→立刻醒，之后起不来） |
+| 1 | **立即开始屏保** #68217A | 手动触发屏保：先试反射 `testDream()` / `dream()`（本机被拒：WRITE_DREAM_STATE 是 signature 权限），失败后走 su 兜底：`service call dreams 1`（**必须 root**；首次会弹 SuperSU 授权框，点「授权」；建议取消勾选「再次询问」=永久授权）。注：本机 Android 4.3 实测 `dreams 1` 即直接进屏保；不要先调 `dreams 3`（会 Nap→立刻醒，之后起不来）。新系统（Android 7+ 无 root）见文末「更高安卓版本」 |
 | 2 | **消息容量** #1BA1E2 | 数字对话框设队列上限（1–200，默认 30），等价 `POST /limit?max=N`；**输入框易误加字符，需先清空再输** |
 | 3 | **滚动速度** #00B294 | 数字对话框设自动滚动速度（10–200 px/s，默认 40），存 `scroll_speed`，`/status` 返回 `scrollSpeed` |
 | 4 | **地点设置** #008A00 | **省市/城市两级点选**（见「天气」；选 北京 → 密云区 等），或「手动输入经纬度」按钮进旧式手输对话框 |
@@ -199,7 +199,16 @@ while ($true) { $b = $u.Receive([ref]$ep); [Text.Encoding]::UTF8.GetString($b) }
 ## 备注
 
 - 推送服务绑 TCP 8899（HTTP）；**发现广播同号 UDP 8899**（协议不同不冲突）；`screenflyter` 的 PushServerService **不能**同时绑 TCP 8899（端口冲突）。
-- 若重启后服务未运行（`/status` 无响应）：`adb shell su -c 'am startservice -n com.agent.screensaver/.PushServerService'`（**必须 root**；shell uid=2000 会被 `user=-2` 拒绝）。
-- 屏保组件：`com.agent.screensaver/.DreamSaver`；触发：`su -c 'service call dreams 1'`（IDreamManager.dream()，需 WRITE_DREAM_STATE → 必须 root；实测直接进入屏保）；停止：`su -c 'service call dreams 2'`。⚠️ 不要调 `dreams 3`：本机固件上它是 Nap → 立刻醒，紧接着调 `dreams 1` 起不了屏保（实测）。
+- 若重启后服务未运行（`/status` 无响应）：`adb shell su -c 'am startservice -n com.agent.screensaver/.PushServerService'`（本机 **必须 root**；shell uid=2000 会被 `user=-2` 拒绝）。新系统（Android 7+ / v1.1）shell 可直接 `adb shell am startservice ...`，见文末。
+- 屏保组件：`com.agent.screensaver/.DreamSaver`；触发：`su -c 'service call dreams 1'`（IDreamManager.dream()，需 WRITE_DREAM_STATE → 本机必须 root；实测直接进入屏保）；停止：`su -c 'service call dreams 2'`。⚠️ 不要调 `dreams 3`：本机固件上它是 Nap → 立刻醒，紧接着调 `dreams 1` 起不了屏保（实测）。Android 12 上 shell 直接 `service call dreams 1/2` 即可，无需 root（见文末）。
 - 中文推送：Windows PowerShell 用 `curl.exe --data-binary @file`（UTF-8 字节），别用 `Invoke-WebRequest`。
 - 安装更新：`adb push` 到 `/data/local/tmp/` + `su -c 'pm install -r'`（**勿用 `adb install -r`**，会 Killed 不更新）。
+
+## 更高安卓版本（Android 7+ / Android 12，v1.1 起）
+
+- 同一个 APK（`minSdk 17` / `targetSdk 25`）同时装老乐视和 Android 12 电视，**新系统不需要 root**（在 Android 12 TV 模拟器 / API 31 上实测）。
+- 安装更新：`adb install -r AgentScreensaver.apk`（新系统可正常流式安装；只有乐视 4.3 才 Killed、需 `su -c 'pm install -r'`）。
+- 拉起服务 / 界面（shell 直接跑，不用 `su`）：`adb shell am startservice -n com.agent.screensaver/.PushServerService`；`adb shell am start -n com.agent.screensaver/.MainActivity`（v1.1 起 `PushServerService` 为 `exported="true"`，v1.0 会 Permission Denial）。
+- 设为系统屏保：`adb shell settings put secure screensaver_components com.agent.screensaver/.DreamSaver`，`settings put secure screensaver_enabled 1`；立即进入：`adb shell service call dreams 1`；停止：`adb shell service call dreams 2`（Android 12 上 shell uid 2000 即可调用，无需 root）。
+- 磁贴 1「立即开始屏保」：Android 5+ 普通应用没有 `WRITE_DREAM_STATE`，无 root 时反射 `dream()` 抛 `SecurityException`、`su` 也不可用 → 自动打开系统「屏保」设置页并提示选择「Agent组合屏保」（选中即预览）。有 root 的旧电视仍走 `su -c 'service call dreams 1'` 兜底。
+- 通知：Android 8+ 走通知渠道 `push`（Android 12 已验证）。`logcat` 里 `I/PushSrv: setMode not allowed (harmless...)`（无 root 时反射改 appop 被拒）无害，底部横幅早已停用。

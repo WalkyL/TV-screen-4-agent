@@ -434,12 +434,32 @@ public class MainActivity extends Activity {
                 final boolean fok = ok;
                 main.post(new Runnable() {
                     @Override public void run() {
-                        if (fok) Toast(getString(R.string.toast_started));
-                        else Toast(getString(R.string.toast_start_fail));
+                        if (fok) { Toast(getString(R.string.toast_started)); return; }
+                        // Android 5+ 无 root：普通应用没有 WRITE_DREAM_STATE，反射 dream() 被拒（SecurityException），
+                        // su 也不可用。此时打开系统「屏保」设置页，让用户把 Agent组合屏保 设为当前屏保
+                        // （选中即预览，之后由系统在休眠/空闲时自动启动）。
+                        if (openDreamSettings()) {
+                            Toast(getString(R.string.toast_open_dream_settings));
+                        } else {
+                            Toast(getString(R.string.toast_start_fail));
+                        }
                     }
                 });
             }
         }).start();
+    }
+
+    /** 打开系统「屏保 / 白日梦」设置页；设备没有该页面时返回 false */
+    private boolean openDreamSettings() {
+        try {
+            Intent i = new Intent("android.settings.DREAM_SETTINGS");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            return true;
+        } catch (Throwable t) {
+            Log.w("MainActivity", "open DREAM_SETTINGS failed", t);
+            return false;
+        }
     }
 
     private void onLocation() { showLocationDialog(); }
@@ -682,10 +702,12 @@ public class MainActivity extends Activity {
         android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show();
     }
 
-    /** 以 root 运行一条系统命令，供「立即开始屏保」使用；异常向上抛 */
+    /** 以 root 运行一条系统命令，供「立即开始屏保」使用；非 0 退出码 / 无法执行 都抛异常 */
     private void runSu(String cmd) throws Exception {
         Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
         p.waitFor();
+        int rc = p.exitValue();
+        if (rc != 0) throw new java.io.IOException("su exit " + rc + " for: " + cmd);
     }
 
     private int dp(int v) {

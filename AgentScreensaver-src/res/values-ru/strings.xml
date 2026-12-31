@@ -71,6 +71,7 @@
     <string name="toast_starting">⏳ Запуск хранителя экрана…</string>
     <string name="toast_started">✅ Хранитель запущен (скоро появится)</string>
     <string name="toast_start_fail">⚠️ Не удалось принудительно запустить хранитель\nДождитесь автозапуска или нажмите клавишу пробуждения</string>
+    <string name="toast_open_dream_settings">Выберите «Agent Хранитель экрана» в системных настройках хранителя экрана</string>
 
     <string name="help_title">Состояние / справка</string>
     <string name="help_pkg">Пакет: %1$s</string>

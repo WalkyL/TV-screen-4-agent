@@ -1,6 +1,7 @@
 package com.agent.screensaver;
 
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
@@ -8,6 +9,7 @@ import android.content.Intent;
 import android.graphics.PixelFormat;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -125,7 +127,8 @@ public class PushServerService extends Service {
                             .invoke(aom, 24, android.os.Process.myUid(), getPackageName(), 0); // 24 = OP_SYSTEM_ALERT_WINDOW, 0 = MODE_ALLOWED
                 }
             } catch (Throwable t) {
-                Log.e(TAG, "setMode", t);
+                // Android 5+ 普通应用无权改 appop（反射 setMode 抛 SecurityException）；横幅早已停用，此处失败无害
+                Log.i(TAG, "setMode not allowed (harmless, overlay disabled): " + t);
             }
             wm = (WindowManager) getSystemService(WINDOW_SERVICE);
             overlayView = new TextView(this);
@@ -605,10 +608,21 @@ public class PushServerService extends Service {
     private void notifyPush(String title, String text) {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            // Android 8+：通知必须挂在渠道上（老系统忽略渠道参数）
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = new NotificationChannel("push", "推送消息", NotificationManager.IMPORTANCE_LOW);
+                nm.createNotificationChannel(ch);
+            }
             Intent i = new Intent(this, MainActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            PendingIntent pi = PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_ONE_SHOT);
-            Notification n = new Notification.Builder(this)
+            // Android 12+（targetSdk 31 起）要求 PendingIntent 显式可变性；当前 target 25 不强制，提前兼容
+            int piFlags = PendingIntent.FLAG_ONE_SHOT;
+            if (Build.VERSION.SDK_INT >= 23) piFlags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getActivity(this, 0, i, piFlags);
+            Notification.Builder nb;
+            if (Build.VERSION.SDK_INT >= 26) nb = new Notification.Builder(this, "push");
+            else nb = new Notification.Builder(this);
+            Notification n = nb
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
                     .setContentTitle(title)
                     .setContentText(text.length() > 0 ? text : "（无正文）")

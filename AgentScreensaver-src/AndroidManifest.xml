@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.agent.screensaver"
-    android:versionCode="1"
-    android:versionName="1.0">
+    android:versionCode="2"
+    android:versionName="1.1">
 
     <!-- minSdk 17 = Android 4.2（DreamService 起始版本，覆盖老电视盒）
          targetSdk 25 = Android 7.1：现代盒子（Android 14/15/16 要求 targetSdk >= 23/24）才能安装，
@@ -17,7 +17,9 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
 
-    <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher">
+    <!-- usesCleartextTraffic：局域网 HTTP 推送（targetSdk 25 默认放行，显式声明以防将来升 targetSdk） -->
+    <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
 
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
@@ -36,7 +38,10 @@
             </intent-filter>
         </service>
 
-        <service android:name=".PushServerService" android:exported="false"/>
+        <!-- exported=true：Android 7+ 上非 root 的 adb shell（uid 2000）要能
+             `am startservice -n com.agent.screensaver/.PushServerService` 拉起推送端口。
+             服务只做监听/推送，不暴露敏感数据，与 MainActivity/BootReceiver 一样可被外部启动 -->
+        <service android:name=".PushServerService" android:exported="true"/>
 
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>

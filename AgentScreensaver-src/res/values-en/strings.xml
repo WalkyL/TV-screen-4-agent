@@ -71,6 +71,7 @@
     <string name="toast_starting">⏳ Starting the screensaver…</string>
     <string name="toast_started">✅ Screensaver triggered (it should appear shortly)</string>
     <string name="toast_start_fail">⚠️ Could not force-start the screensaver\nWait for it to start automatically, or press the wake key</string>
+    <string name="toast_open_dream_settings">Choose Agent Screensaver in the system Screensaver settings</string>
 
     <string name="help_title">Status / Help</string>
     <string name="help_pkg">Package: %1$s</string>

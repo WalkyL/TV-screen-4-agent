@@ -71,6 +71,7 @@
     <string name="toast_starting">⏳ Покретање чувара екрана…</string>
     <string name="toast_started">✅ Чувар екрана покренут (ускоро се појављује)</string>
     <string name="toast_start_fail">⚠️ Није могуће принудно покретање чувара\nСачекајте аутоматско или притисните тастер за буђење</string>
+    <string name="toast_open_dream_settings">Изаберите „Agent Чувар екрана” у системским подешавањима чувара екрана</string>
 
     <string name="help_title">Стање / помоћ</string>
     <string name="help_pkg">Пакет: %1$s</string>

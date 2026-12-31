@@ -71,6 +71,7 @@
     <string name="toast_starting">⏳ Bildschirmschoner wird gestartet…</string>
     <string name="toast_started">✅ Bildschirmschoner ausgelöst (erscheint in Kürze)</string>
     <string name="toast_start_fail">⚠️ Bildschirmschoner konnte nicht erzwungen gestartet werden\nAuf automatischen Start warten oder Aufwecktaste drücken</string>
+    <string name="toast_open_dream_settings">Wählen Sie „Agent Bildschirmschoner“ in den Systemeinstellungen für Bildschirmschoner</string>
 
     <string name="help_title">Status / Hilfe</string>
     <string name="help_pkg">Paket: %1$s</string>

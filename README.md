@@ -8,16 +8,35 @@
 
 | 项目 | 说明 |
 |---|---|
-| 已验证设备 | Letv X3-40（乐视 X3-40 / 超3 X40） |
+| 已验证设备 1 | Letv X3-40（乐视 X3-40 / 超3 X40） |
 | 芯片平台 | MStar Napoli（MStar Semiconductor，晨星半导体） |
 | CPU | ARMv7 四核，armeabi-v7a（纯 Java 实现，无 native 库，不依赖 ABI） |
 | 内存 | 1.5 GB RAM（实测） |
 | 系统 | Android 4.3（API 18） |
 | 屏幕 | 1920×1080 @ 240 dpi |
-| 通用要求 | Android 4.2+（API 17+，`minSdk 17` / `targetSdk 25`），支持 DreamService 屏保框架，需 root（安装 / 开机自启 / 触发屏保） |
-| 屏幕 / 芯片适配 | 界面密度按「屏幕短边 ÷ 720」统一换算（`UiCompat`），不依赖固件上报的 dpi；纯 Java、无 native 库，不限 CPU 架构与 SoC |
+| 已验证设备 2 | Android 12 TV 模拟器（`google_apis` x86_64，API 31，1920×1080；无 root）— 安装/启动/推送/屏保显示/开机自启均已实测（见下方「Android 12+」） |
+| 通用要求 | Android 4.2+（API 17+，`minSdk 17` / `targetSdk 25`），支持 DreamService 屏保框架；纯 Java、无 native 库，不限 CPU 架构与 SoC |
+| root | **Android 4.x 电视需要 root**（安装走 `su -c 'pm install -r'`、开机自启、触发屏保走 `su`）；**Android 7+ 可免 root**：`adb install -r`、`am startservice`、`service call dreams 1/2` 都能直接工作（Android 12 实测），仅磁贴 1「立即开始屏保」在无 root 时改为打开系统「屏保」设置页（见下） |
+| 屏幕 / 芯片适配 | 界面密度按「屏幕短边 ÷ 720」统一换算（`UiCompat`），不依赖固件上报的 dpi |
 
-> 其他 Android 电视只要满足「Android 4.3+、支持 DreamService、可 root」即可使用（未逐一验证）。
+> 其他 Android 电视只要满足「Android 4.2+、支持 DreamService」即可使用（未逐一验证）。Android 12 及以上只在 TV 模拟器上验证过，**未在真实 Android 12+ 电视上实测**；不同厂商固件可能改掉系统「屏保」入口或限制 `service call dreams`，以实际输出为准。
+
+### Android 12+（免 root）安装与启动
+
+同一个 APK 同时支持老乐视（Android 4.3）和更高版本（`minSdk 17` / `targetSdk 25`，v1.1 起）：
+
+```bash
+adb install -r build-out/AgentScreensaver.apk
+adb shell am startservice -n com.agent.screensaver/.PushServerService   # v1.1 起 exported=true，shell 可直接拉起
+adb shell am start -n com.agent.screensaver/.MainActivity
+adb shell settings put secure screensaver_components com.agent.screensaver/.DreamSaver
+adb shell settings put secure screensaver_enabled 1
+adb shell service call dreams 1      # 立即进入屏保（Android 12 实测 shell 即可，无需 root）；停止用 dreams 2
+curl http://<电视IP>:8899/status
+```
+
+- 无 root 时磁贴 1「立即开始屏保」无法强制启动屏保（普通应用没有 `WRITE_DREAM_STATE`，反射 `dream()` 抛 `SecurityException`，`su` 也不可用）→ 自动打开系统「屏保」设置页并提示选择「Agent组合屏保」；选中即预览，之后由系统自动启动。有 root 的旧电视仍走 `su -c 'service call dreams 1'` 兜底。
+- 通知在 Android 8+ 走渠道 `push`；`logcat` 里 `E/PushSrv: setMode ...`（无 root 时反射改 appop 被拒）无害——底部横幅早已停用。
 
 <p align="center">
   <img src="docs/hero_newyear.png" alt="屏保展示 2027 元旦贺卡（红色剪纸风）" width="100%">
@@ -75,7 +94,22 @@ powershell -File build.ps1
 # 产物：build-out/AgentScreensaver.apk
 ```
 
-### 2. 安装（电视需 root）
+### 2. 安装
+
+**Android 7+ / Android 12 电视（免 root，实测于 API 31 模拟器）：**
+
+```bash
+adb connect <电视IP>:5555
+adb install -r build-out/AgentScreensaver.apk
+adb shell am startservice -n com.agent.screensaver/.PushServerService
+adb shell am start -n com.agent.screensaver/.MainActivity
+adb shell settings put secure screensaver_components com.agent.screensaver/.DreamSaver
+adb shell settings put secure screensaver_enabled 1
+adb shell service call dreams 1
+curl http://<电视IP>:8899/status      # {"ok":true,"queue":N,...} 即服务正常
+```
+
+**老电视（Letv X3-40 / Android 4.3，需 root）：**
 
 ```bash
 adb connect <电视IP>:5555

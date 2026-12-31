@@ -79,6 +79,7 @@
     <string name="toast_starting">⏳ 正在启动屏保…</string>
     <string name="toast_started">✅ 已触发屏保（稍候应进入）</string>
     <string name="toast_start_fail">⚠️ 无法强制启动屏保\n请等待熄屏自动进入，或按遥控器唤醒键</string>
+    <string name="toast_open_dream_settings">请在弹出的系统「屏保」设置里选择 Agent组合屏保</string>
 
     <!-- 状态 / 使用说明 -->
     <string name="help_title">状态 / 使用说明</string>
