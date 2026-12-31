@@ -59,6 +59,12 @@ public class DreamSaver extends DreamService {
     private TextClock clock;
     private TextView date, weather, skillUrlTv;
     private ImageView qr;
+    private TextView wakeHint;
+    private final Runnable hideWakeHint = new Runnable() {
+        @Override public void run() {
+            if (wakeHint != null) wakeHint.setVisibility(View.GONE);
+        }
+    };
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean dreaming = false;
     /** 面板是否已熄屏（sleepRunnable 已把背光置 0）。用于区分「唤醒键从黑屏唤醒」与
@@ -149,6 +155,7 @@ public class DreamSaver extends DreamService {
                 if (weather != null) weather.setVisibility(View.INVISIBLE);
                 if (skillUrlTv != null) skillUrlTv.setVisibility(View.INVISIBLE);
                 if (qr != null) qr.setVisibility(View.INVISIBLE);
+                if (wakeHint != null) wakeHint.setVisibility(View.GONE);
                 View root = findViewById(R.id.root);
                 if (root != null) root.setBackgroundColor(Color.BLACK);
                 if (bg != null) bg.setImageBitmap(null);
@@ -193,6 +200,7 @@ public class DreamSaver extends DreamService {
         weather = (TextView) findViewById(R.id.weather);
         skillUrlTv = (TextView) findViewById(R.id.tv_skill_url);
         qr = (ImageView) findViewById(R.id.qr);
+        wakeHint = (TextView) findViewById(R.id.wake_hint);
 
         // IR 唤醒 + 上下滚动 + HOME/返回退出
         final View.OnKeyListener keyL = new View.OnKeyListener() {
@@ -308,6 +316,7 @@ public class DreamSaver extends DreamService {
         dreaming = false;
         main.removeCallbacks(tick);
         main.removeCallbacks(sleepRunnable);   // 退出屏保即取消熄屏计时
+        main.removeCallbacks(hideWakeHint);
         stopAutoScroll();
         stopSlideshow();
         // 屏保退出：同时停止背景乐/独立音频（否则音乐会一直播）
@@ -338,6 +347,9 @@ public class DreamSaver extends DreamService {
     /** IR 唤醒：任意遥控按键 → 取消熄屏（屏幕常亮）+ 恢复背光 + 确保屏保（消息）可见 */
     private void onIrKey(int keyCode) {
         Log.i(TAG, "IR key " + keyCode + " -> 取消熄屏 + 恢复背光 + 显示屏保");
+        // 唤醒键按下 → 在 QR 旁显示"已唤醒"提示（3 秒后自动隐藏）
+        int wkNow = WakeKey.get(this);
+        if (wkNow != 0 && keyCode == wkNow) showWakeHint();
         // 恢复背光（若之前已 setBacklight(0) 熄屏）
         try { setMstarBacklight(100); } catch (Throwable t) { Log.e(TAG, "setMstarBacklight(100)", t); }
         panelDark = false;
@@ -382,6 +394,16 @@ public class DreamSaver extends DreamService {
                 Log.e(TAG, "startDream", t);
             }
         }
+    }
+
+    /** 在 QR 码左边短暂显示"已唤醒"提示（唤醒键按下时），3 秒后自动隐藏。 */
+    private void showWakeHint() {
+        if (wakeHint == null) return;
+        try {
+            main.removeCallbacks(hideWakeHint);
+            wakeHint.setVisibility(View.VISIBLE);
+            main.postDelayed(hideWakeHint, 3000L);
+        } catch (Throwable t) { Log.e(TAG, "showWakeHint", t); }
     }
 
     /** 刷新消息列表（全部消息，每条 = 内容 + 时间） */
