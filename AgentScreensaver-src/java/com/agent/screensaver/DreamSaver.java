@@ -61,6 +61,9 @@ public class DreamSaver extends DreamService {
     private ImageView qr;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean dreaming = false;
+    /** 面板是否已熄屏（sleepRunnable 已把背光置 0）。用于区分「唤醒键从黑屏唤醒」与
+     *  「面板已亮时收到重复唤醒键（IR 卡键/干扰）——后者不得重置熄屏计时，否则永不熄屏」。 */
+    private volatile boolean panelDark = false;
 
     // ---- 多图轮播 + 音频（模式A 背景乐由 PushServerService 播；模式B 每张各自音频由本类播）----
     private static final long SLIDE_INTERVAL = 8000L;   // 默认切换间隔 ms
@@ -152,6 +155,7 @@ public class DreamSaver extends DreamService {
             } catch (Throwable t) { Log.e(TAG, "黑屏视图", t); }
             // 2) MStar 背光直接关到 0（面板熄；网络/系统清醒保持）
             try { setMstarBacklight(0); } catch (Throwable t) { Log.e(TAG, "setMstarBacklight(0)", t); }
+            panelDark = true;
             // 3) 不 finish()：dream 保持（系统清醒，网络不断）；等用户按 POWER 唤醒恢复
         }
     };
@@ -197,7 +201,17 @@ public class DreamSaver extends DreamService {
                 Log.i(TAG, "key=" + keyCode + " act=" + event.getAction()
                         + " selected=" + selectedIndex + " count=" + (list != null ? list.getChildCount() : -1));
                 if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                    resetSleepTimer();   // 任意按键交互 → 重新计 N 分钟熄屏
+                    // 唤醒键 4403 在面板已亮时不再重置熄屏计时：
+                    // 4403 是"从黑屏唤醒"的键，若面板本来就亮，重复收到的 4403（IR 卡键/
+                    // 干扰）只会不断重置计时，导致熄屏永远不触发。仅当面板已熄（真正从黑屏
+                    // 唤醒）时才重置计时。其余交互键（导航/媒体/删除/语言）始终重置计时。
+                    int wkHere = WakeKey.get(DreamSaver.this);
+                    boolean isWakeKey = (wkHere != 0 && keyCode == wkHere);
+                    if (!isWakeKey || panelDark) {
+                        resetSleepTimer();   // 交互键 或 从黑屏唤醒 → 重新计 N 分钟熄屏
+                    } else {
+                        Log.i(TAG, "key=" + keyCode + " 面板已亮，唤醒键不重置熄屏计时");
+                    }
                     // HOME/BACK 放行：让系统退出屏保回桌面（否则被下面消费，用户会被困在屏保）
                     if (keyCode == KeyEvent.KEYCODE_HOME || keyCode == KeyEvent.KEYCODE_BACK) {
                         Log.i(TAG, "key " + keyCode + " -> 放行退出屏保");
@@ -277,6 +291,7 @@ public class DreamSaver extends DreamService {
     public void onDreamingStarted() {
         super.onDreamingStarted();
         dreaming = true;
+        panelDark = false;   // 屏保启动：面板初始为亮
         // 屏保启动：通知 MainActivity 退出，避免 finish() 后露出黑屏的 MainActivity
         // 阻止面板真正熄屏（MainActivity 在屏保窗口之下，须先撤走）
         try {
@@ -325,6 +340,7 @@ public class DreamSaver extends DreamService {
         Log.i(TAG, "IR key " + keyCode + " -> 取消熄屏 + 恢复背光 + 显示屏保");
         // 恢复背光（若之前已 setBacklight(0) 熄屏）
         try { setMstarBacklight(100); } catch (Throwable t) { Log.e(TAG, "setMstarBacklight(100)", t); }
+        panelDark = false;
         // 恢复屏保内容可见（黑色视图 -> 消息列表）
         try {
             if (scroll != null) scroll.setVisibility(View.VISIBLE);
