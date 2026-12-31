@@ -103,8 +103,8 @@
 
                         <ImageView
                             android:id="@+id/wake_icon"
-                            android:layout_width="14dp"
-                            android:layout_height="14dp"
+                            android:layout_width="56dp"
+                            android:layout_height="56dp"
                             android:src="@drawable/wake_icon_up"
                             android:scaleType="fitStart"
                             android:contentDescription="发射"
