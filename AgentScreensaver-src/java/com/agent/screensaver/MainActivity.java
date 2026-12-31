@@ -51,14 +51,13 @@ public class MainActivity extends Activity {
 
     private static final String[] TITLES = {
             "界面语言", "立即开始屏保", "消息容量", "滚动速度",
-            "地点设置", "设置唤醒键", "清除唤醒键", "查看状态", "熄屏延迟",
-            "轮播音频"
+            "地点设置", "唤醒键", "查看状态", "熄屏延迟", "轮播音频"
     };
     // WP8 accent 色板
     private static final int[] COLORS = {
             0xFFD24726, 0xFF68217A, 0xFF1BA1E2, 0xFF00B294,
-            0xFF008A00, 0xFFE3008C, 0xFFA20025, 0xFF555555,
-            0xFF825A2C, 0xFF0063B1
+            0xFF008A00, 0xFFE3008C, 0xFF555555, 0xFF825A2C,
+            0xFF0063B1
     };
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -218,6 +217,24 @@ public class MainActivity extends Activity {
         WakeKey.clear(this);
         refresh();
         Toast("唤醒键已清除");
+    }
+
+    /** 唤醒键（合并磁贴）：未设置时直接进入捕获；已设置时弹窗选「重新设置 / 清除」 */
+    private void onWakeTile() {
+        if (WakeKey.get(this) == 0) { onWake(); return; }
+        new AlertDialog.Builder(this)
+                .setTitle("唤醒键")
+                .setMessage("当前: " + WakeKey.display(this)
+                        + "\n\n「重新设置」：按一下遥控器上想用作唤醒的键（30 秒内）\n"
+                        + "「清除」：恢复任意键唤醒")
+                .setPositiveButton("重新设置", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { onWake(); }
+                })
+                .setNeutralButton("清除", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { onWakeClear(); }
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     private void onCapacity() {
@@ -692,10 +709,9 @@ public class MainActivity extends Activity {
             case 3: return Settings.scrollSpeed(this) + " px/s";
             case 4: return Settings.city(this);
             case 5: return "当前: " + WakeKey.display(this);
-            case 6: return "恢复任意键唤醒";
-            case 7: return "状态 + 推送方法";
-            case 8: return Settings.sleepMin(this) + " 分钟（屏保后）";
-            case 9: return Settings.audioSec(this) == 0 ? "不限时" : (Settings.audioSec(this) + " 秒后停音");
+            case 6: return "状态 + 推送方法";
+            case 7: return Settings.sleepMin(this) + " 分钟（屏保后）";
+            case 8: return Settings.audioSec(this) == 0 ? "不限时" : (Settings.audioSec(this) + " 秒后停音");
         }
         return "";
     }
@@ -709,11 +725,10 @@ public class MainActivity extends Activity {
                     case 2: onCapacity(); break;
                     case 3: onSpeed(); break;
                     case 4: onLocation(); break;
-                    case 5: onWake(); break;
-                    case 6: onWakeClear(); break;
-                    case 7: onHelp(); break;
-                    case 8: onSleepDelay(); break;
-                    case 9: onAudioSec(); break;
+                    case 5: onWakeTile(); break;
+                    case 6: onHelp(); break;
+                    case 7: onSleepDelay(); break;
+                    case 8: onAudioSec(); break;
                 }
             }
         };
