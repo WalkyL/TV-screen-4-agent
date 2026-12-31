@@ -78,10 +78,15 @@ powershell -File build.ps1
 ### 2. 安装（电视需 root）
 
 ```bash
-adb push build-out/AgentScreensaver.apk /data/local/tmp/
-adb shell su -c 'pm install -r /data/local/tmp/AgentScreensaver.apk'
-adb shell am start -n com.agent.screensaver/.MainActivity
+adb connect <电视IP>:5555
+adb push build-out/AgentScreensaver.apk /data/local/tmp/AgentScreensaver.apk
+adb shell su -c 'pm install -r /data/local/tmp/AgentScreensaver.apk'   # 期望输出 Success；勿用 adb install -r
+adb shell su -c 'am startservice -n com.agent.screensaver/.PushServerService'
+adb shell su -c 'am start -n com.agent.screensaver/.MainActivity'
+curl http://<电视IP>:8899/status      # {"ok":true,"queue":N,...} 即服务正常
 ```
+
+> 给自动化 agent 的完整操作手册（构建 → 安装 → 验证 → 按键注入 → 排错 → 误删恢复 → 回滚）见 **[docs/AGENT_RUNBOOK.md](docs/AGENT_RUNBOOK.md)**，安全红线见 **[AGENTS.md](AGENTS.md)**。
 
 ### 3. 推送消息
 
@@ -151,6 +156,8 @@ AgentScreensaver-src/        # Android 源码（java + res + assets）
     UiCompat.java            # 跨 SoC / 分辨率适配（UI 密度 = 短边 / 720）
 build.ps1                    # 构建脚本（aapt + javac + d8 + apk 打包）
 build-out/AgentScreensaver.apk   # 构建产物
+AGENTS.md                    # 给自动化 agent 的操作须知与安全红线
+docs/AGENT_RUNBOOK.md        # agent 自助运行手册：构建 / 安装 / 验证 / 排错 / 回滚
 docs/                        # 截图 / 素材
 ```
 

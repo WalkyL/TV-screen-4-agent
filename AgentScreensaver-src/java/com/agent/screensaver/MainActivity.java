@@ -421,11 +421,10 @@ public class MainActivity extends Activity {
                     Log.e("MainActivity", "startDream reflection failed -> su fallback", t);
                 }
                 if (!ok) {
-                    // root 兜底：反射被拒（本机 WRITE_DREAM_STATE signature 权限）时用 su 强制进 dream
+                    // root 兜底：反射被拒（本机 WRITE_DREAM_STATE signature 权限）时用 su 强制进 dream。
+                    // 本机（Android 4.3）实测：`service call dreams 1`（IDreamManager.dream()）直接进入屏保；
+                    // 旧写法先调 dreams 3 会 Nap → 立刻醒，随后 dreams 1 不再生效（磁贴实测起不来），已去掉。
                     try {
-                        runSu("svc power stayon true");  Thread.sleep(1000);
-                        runSu("svc power stayon false"); Thread.sleep(500);
-                        runSu("service call dreams 3");  Thread.sleep(600);
                         runSu("service call dreams 1");
                         ok = true;
                     } catch (final Exception e) {

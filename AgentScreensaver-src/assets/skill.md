@@ -33,7 +33,7 @@ description: 推送到乐视电视屏保（AgentScreensaver PushServerService，
 | `text` | string | 否 | `""` | 主消息文本（大字，**支持真实 `\n` 换行**，自动换行） |
 | `image` | string | 否 | `""` | **Base64 编码的 PNG/JPEG**，作为屏保**背景图**；空串则无背景（**最后一条带图者**生效） |
 | `images` | string[] | 否 | `[]` | **多图轮播（模式A 幻灯片）**：base64 图数组，每 `interval` ms 切换一张作背景；**最后一条带图者**生效 |
-| `audio` | string | 否 | `""` | **模式A 背景乐**：`http(s)://...mp3` URL、电视本地文件路径、或 **Base64 编码的 MP3**；与 `images` 一起用时**只在屏保里高亮这条消息时才播**（`loop` 控制循环；推送本身不播音） |
+| `audio` | string | 否 | `""` | **模式A 背景乐**：`http(s)://...` URL、电视本地文件路径、或 **Base64 音频**（MP3 最稳；系统支持的 AAC/M4A/FLAC/OGG/WAV/MIDI 等也可，实测 MIDI 可播）；与 `images` 一起用时**只在屏保里高亮这条消息时才播**（`loop` 控制循环；推送本身不播音） |
 | `slides` | object[] | 否 | `[]` | **模式B：每张图各自的音频**：`[{"image":"<base64>","audio":"<MP3>"},...]`；**图切换时换音**（显示该图播其音频，切走即停） |
 | `interval` | number | 否 | `8000` | 多图轮播切换间隔 ms（≥500） |
 | `audioDuration` | number | 否 | `0` | 本条轮播**音频**时长 ms（`>0` 时覆盖全局 `/audio_limit` 的值）；到点只停音频，图片继续轮播 |
@@ -43,7 +43,7 @@ description: 推送到乐视电视屏保（AgentScreensaver PushServerService，
 
 > ⚠️ `image`/`images`/`slides[i].image` 是 **Base64 字符串**（`MsgStore` 存 `image_b64`），`DreamSaver` 用 `BitmapFactory.decodeByteArray` 解码。
 > ⚠️ **配对**：图+音在**同一条 `/push` 消息里**配对——模式A（`images`+`audio`）一套图 + 一段背景乐（循环）；模式B（`slides`）每张图各自的音频（图切换换音）。两者都让「最后一条带图消息」成为当前幻灯片。
-> ⚠️ `audio`/`slides[i].audio` 是 MP3 的 http URL、本地文件路径、或 Base64；base64 解码到缓存文件再播（`MediaPlayer`，流式支持 http）。**只有屏保里高亮（选中）该消息才出声**：选中即播（模式A 从头循环、模式B 播当前张），到 `audioDuration`/全局「轮播音频时长」后只停音频；换到别的消息或退出屏保即停音。`POST /audio {"action":"stop"}` 立即停止。
+> ⚠️ `audio`/`slides[i].audio` 是音频的 http URL、本地文件路径、或 Base64（**MP3 最稳**；AAC/M4A、FLAC、OGG Vorbis、WAV、MIDI 等系统解码器支持的也可以——MIDI 走 Sonivox 合成器，实测能播）；base64 解码到缓存文件再播（`MediaPlayer`，流式支持 http；扩展名固定 `.mp3`，按内容识别）。**只有屏保里高亮（选中）该消息才出声**：选中即播（模式A 从头循环、模式B 播当前张），到 `audioDuration`/全局「轮播音频时长」后只停音频；换到别的消息或退出屏保即停音。`POST /audio {"action":"stop"}` 立即停止。
 > ⚠️ JSON 里的换行用**真实 `\n`**（`[IO.File]::WriteAllText` 写文件），勿用 PowerShell 单引号里的 backtick-n（会成字面 `` `n ``）。
 
 ## 多图轮播 + 音频（图/音配对 + 遥控器操作）
@@ -55,7 +55,8 @@ description: 推送到乐视电视屏保（AgentScreensaver PushServerService，
   - **◀ ▶（DPAD_LEFT/RIGHT）**：手动切上一张/下一张幻灯片（多图时），并重置图片轮播间隔（音频时限不重置）；
   - **⏸ 暂停 / ▶ 播放（MEDIA_PAUSE/PLAY_PAUSE/PLAY）**：**切换暂停/恢复**当前音乐（背景乐 + 当前张音频），再按一次恢复；
   - **⏹ 停止（MEDIA_STOP）**：停止当前音乐；
-  - **▲▼（DPAD_UP/DOWN）**：上下滚动消息；**OK/删除**：删除选中消息；**HOME/BACK**：退出屏保（**退出即自动停音乐**）。
+  - **▲▼（DPAD_UP/DOWN）**：上下滚动消息；**OK/删除**：删除选中消息；**HOME/BACK**：退出屏保（**退出即自动停音乐**）；
+  - **数字键 1–6**：直接切换界面语言（1 中文 / 2 English / 3 Русский / 4 Српски / 5 Español / 6 Deutsch），设置立即生效。
 
 ## 消息列表（当前模型）
 
@@ -138,7 +139,7 @@ curl -X POST http://192.168.1.37:8899/clear
 | # | 磁贴（WP8 accent 色） | 功能 |
 |---|---|---|
 | 0 | **界面语言** #D24726 | 国旗列表选屏保显示语言（中/英/俄/塞/西/德） |
-| 1 | **立即开始屏保** #68217A | 手动触发屏保：`svc power stayon true` → 2s → `stayon false` → 1s → `service call dreams 2` → 1s → `service call dreams 1`（**必须 root**；首次会弹 SuperSU 授权框，点「授权」；建议取消勾选「再次询问」=永久授权） |
+| 1 | **立即开始屏保** #68217A | 手动触发屏保：先试反射 `testDream()` / `dream()`（本机被拒：WRITE_DREAM_STATE 是 signature 权限），失败后走 su 兜底：`service call dreams 1`（**必须 root**；首次会弹 SuperSU 授权框，点「授权」；建议取消勾选「再次询问」=永久授权）。注：本机 Android 4.3 实测 `dreams 1` 即直接进屏保；不要先调 `dreams 3`（会 Nap→立刻醒，之后起不来） |
 | 2 | **消息容量** #1BA1E2 | 数字对话框设队列上限（1–200，默认 30），等价 `POST /limit?max=N`；**输入框易误加字符，需先清空再输** |
 | 3 | **滚动速度** #00B294 | 数字对话框设自动滚动速度（10–200 px/s，默认 40），存 `scroll_speed`，`/status` 返回 `scrollSpeed` |
 | 4 | **地点设置** #008A00 | **省市/城市两级点选**（见「天气」；选 北京 → 密云区 等），或「手动输入经纬度」按钮进旧式手输对话框 |
@@ -199,6 +200,6 @@ while ($true) { $b = $u.Receive([ref]$ep); [Text.Encoding]::UTF8.GetString($b) }
 
 - 推送服务绑 TCP 8899（HTTP）；**发现广播同号 UDP 8899**（协议不同不冲突）；`screenflyter` 的 PushServerService **不能**同时绑 TCP 8899（端口冲突）。
 - 若重启后服务未运行（`/status` 无响应）：`adb shell su -c 'am startservice -n com.agent.screensaver/.PushServerService'`（**必须 root**；shell uid=2000 会被 `user=-2` 拒绝）。
-- 屏保组件：`com.agent.screensaver/.DreamSaver`；触发：`service call dreams 1`（nap）；停止：`service call dreams 2`（awaken）。
+- 屏保组件：`com.agent.screensaver/.DreamSaver`；触发：`su -c 'service call dreams 1'`（IDreamManager.dream()，需 WRITE_DREAM_STATE → 必须 root；实测直接进入屏保）；停止：`su -c 'service call dreams 2'`。⚠️ 不要调 `dreams 3`：本机固件上它是 Nap → 立刻醒，紧接着调 `dreams 1` 起不了屏保（实测）。
 - 中文推送：Windows PowerShell 用 `curl.exe --data-binary @file`（UTF-8 字节），别用 `Invoke-WebRequest`。
 - 安装更新：`adb push` 到 `/data/local/tmp/` + `su -c 'pm install -r'`（**勿用 `adb install -r`**，会 Killed 不更新）。
