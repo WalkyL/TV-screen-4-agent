@@ -129,11 +129,30 @@ public class DreamSaver extends DreamService {
         }
     };
 
-    /** 熄屏延迟：屏保显示 N 分钟后 finish()，释放 dream 窗口 → 系统按超时真正熄屏 */
+    /** 熄屏延迟：屏保显示 N 分钟后 → 面板全黑（黑色视图 + MStar setBacklight(0)）。
+     *  不 finish()/goToSleep()：保持系统清醒（网络不断），仅让面板看起来熄灭。
+     *  手动启动的屏保没有挂起的系统熄屏超时，goToSleep/finish 会让 PowerManagerService
+     *  "Waking up from dream"（不睡屏、面板常亮）——所以改为直接关背光 + 黑屏视图，
+     *  这是比"断网"浅一档的睡眠档位：面板熄 + 网络保持。 */
     private final Runnable sleepRunnable = new Runnable() {
         @Override public void run() {
-            Log.i(TAG, "熄屏延迟到 -> finish() 让系统睡屏");
-            try { finish(); } catch (Throwable t) { Log.e(TAG, "finish", t); }
+            Log.i(TAG, "熄屏延迟到 -> 黑色视图 + setBacklight(0)（面板熄、网络保持）");
+            // 1) 把屏保内容换成纯黑视图（SurfaceFlinger 渲染黑 → 面板显黑）
+            try {
+                if (bg != null) bg.setVisibility(View.GONE);
+                if (scroll != null) scroll.setVisibility(View.INVISIBLE);
+                if (clock != null) clock.setVisibility(View.INVISIBLE);
+                if (date != null) date.setVisibility(View.INVISIBLE);
+                if (weather != null) weather.setVisibility(View.INVISIBLE);
+                if (skillUrlTv != null) skillUrlTv.setVisibility(View.INVISIBLE);
+                if (qr != null) qr.setVisibility(View.INVISIBLE);
+                View root = findViewById(R.id.root);
+                if (root != null) root.setBackgroundColor(Color.BLACK);
+                if (bg != null) bg.setImageBitmap(null);
+            } catch (Throwable t) { Log.e(TAG, "黑屏视图", t); }
+            // 2) MStar 背光直接关到 0（面板熄；网络/系统清醒保持）
+            try { setMstarBacklight(0); } catch (Throwable t) { Log.e(TAG, "setMstarBacklight(0)", t); }
+            // 3) 不 finish()：dream 保持（系统清醒，网络不断）；等用户按 POWER 唤醒恢复
         }
     };
 
@@ -282,9 +301,41 @@ public class DreamSaver extends DreamService {
         super.onDreamingStopped();
     }
 
-    /** IR 唤醒：任意遥控按键 → 取消熄屏（屏幕常亮）+ 确保屏保（消息）可见 */
+    /** 通过 MStar tv 服务直接设置面板背光（0=熄，100=最亮）。
+     *  链路：ServiceManager.getService("tv") -> ITvService$Stub.asInterface
+     *  -> getTvPicture() -> setBacklight(int)。app 无 DEVICE_POWER 权限，系统
+     *  goToSleep/userActivity 会被拒，故用此底层接口：面板熄但网络/系统保持。 */
+    private void setMstarBacklight(int level) {
+        try {
+            Class<?> smClass = Class.forName("android.os.ServiceManager");
+            IBinder binder = (IBinder) smClass.getMethod("getService", String.class).invoke(null, "tv");
+            if (binder == null) { Log.w(TAG, "setMstarBacklight: tv service null"); return; }
+            Object itvService = Class.forName("com.mstar.android.tv.ITvService$Stub")
+                    .getMethod("asInterface", IBinder.class).invoke(null, binder);
+            Object itvPicture = itvService.getClass().getMethod("getTvPicture").invoke(itvService);
+            Object r = itvPicture.getClass().getMethod("setBacklight", int.class).invoke(itvPicture, level);
+            Log.i(TAG, "setMstarBacklight(" + level + ") -> " + r);
+        } catch (Throwable t) {
+            Log.e(TAG, "setMstarBacklight(" + level + ")", t);
+        }
+    }
+
+    /** IR 唤醒：任意遥控按键 → 取消熄屏（屏幕常亮）+ 恢复背光 + 确保屏保（消息）可见 */
     private void onIrKey(int keyCode) {
-        Log.i(TAG, "IR key " + keyCode + " -> 取消熄屏 + 显示屏保");
+        Log.i(TAG, "IR key " + keyCode + " -> 取消熄屏 + 恢复背光 + 显示屏保");
+        // 恢复背光（若之前已 setBacklight(0) 熄屏）
+        try { setMstarBacklight(100); } catch (Throwable t) { Log.e(TAG, "setMstarBacklight(100)", t); }
+        // 恢复屏保内容可见（黑色视图 -> 消息列表）
+        try {
+            if (scroll != null) scroll.setVisibility(View.VISIBLE);
+            if (clock != null) clock.setVisibility(View.VISIBLE);
+            if (date != null) date.setVisibility(View.VISIBLE);
+            if (weather != null) weather.setVisibility(View.VISIBLE);
+            if (skillUrlTv != null) skillUrlTv.setVisibility(View.VISIBLE);
+            if (qr != null) qr.setVisibility(View.VISIBLE);
+            View root = findViewById(R.id.root);
+            if (root != null) root.setBackgroundColor(Color.TRANSPARENT);
+        } catch (Throwable t) { Log.e(TAG, "恢复视图", t); }
         try {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             long now = SystemClock.uptimeMillis();
