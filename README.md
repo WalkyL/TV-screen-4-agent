@@ -1,8 +1,22 @@
 # TV-screen-4-agent
 
-向 Android 电视（如乐视 X3 系列）推送消息的 **Agent 屏保** 应用。
+向 Android 电视推送消息的 **Agent 屏保** 应用。
 
 通过局域网 HTTP 推送文字 / 图片 / 幻灯片消息，屏保上以列表或全屏背景图展示，附带实时时钟、天气与扫码连接 QR。适合作为家庭信息屏、节日贺卡、公告板或 Agent 消息出口。
+
+## 支持的硬件
+
+| 项目 | 说明 |
+|---|---|
+| 已验证设备 | Letv X3-40（乐视 X3-40 / 超3 X40） |
+| 芯片平台 | MStar Napoli（MStar Semiconductor，晨星半导体） |
+| CPU | ARMv7 四核，armeabi-v7a（纯 Java 实现，无 native 库，不依赖 ABI） |
+| 内存 | 1.5 GB RAM（实测） |
+| 系统 | Android 4.3（API 18） |
+| 屏幕 | 1920×1080 @ 240 dpi |
+| 通用要求 | Android 4.3+（API 18+），支持 DreamService 屏保框架，需 root（安装 / 开机自启 / 触发屏保） |
+
+> 其他 Android 电视只要满足「Android 4.3+、支持 DreamService、可 root」即可使用（未逐一验证）。
 
 <p align="center">
   <img src="docs/hero_newyear.png" alt="屏保展示 2027 元旦贺卡（红色剪纸风）" width="100%">
