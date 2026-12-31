@@ -1,39 +1,58 @@
 # TV-screen-4-agent
 
-向 Android 电视（如乐视 X3 系列）推送消息/信息的 Agent 屏保应用。
+向 Android 电视（如乐视 X3 系列）推送消息的 **Agent 屏保** 应用。
 
-## 功能
+通过局域网 HTTP 推送文字 / 图片 / 幻灯片消息，屏保上以列表或全屏背景图展示，附带实时时钟、天气与扫码连接 QR。适合作为家庭信息屏、节日贺卡、公告板或 Agent 消息出口。
 
-- **WP8 Metro 风格磁贴界面**：2 列彩色磁贴，DPAD 十字键导航
-- **局域网 HTTP 推送**：端口 `8899`，`curl` 推文本/JSON
-- **UDP 自动发现**：每 5s 广播一条 JSON（`局域网自动发现`）
-- **磁贴选中态**：浮出放大（1.05x）+ 灰色投影阴影，去白框
-- **消息队列**：列表显示（FIFO，默认 30 条），支持天气/自定义颜色/上下滚动
-- **IR 唤醒键**：设置遥控器唤醒键，任意键唤醒屏保
-- **屏保右下角**：日期后显示**电视 IP** + **小 QR 码**（编码 `http://<ip>:8899/skill`，手机 agent 扫码连接 skill）
+<p align="center">
+  <img src="docs/hero_newyear.png" alt="屏保展示 2027 元旦贺卡（红色剪纸风）" width="100%">
+</p>
 
-## 目录
+## 特性
 
-```
-AgentScreensaver-src/        # Android 源码（java + res + assets）
-  java/com/agent/screensaver/
-    MainActivity.java        # 磁贴界面 + 浮出/阴影
-    PushServerService.java   # HTTP/UDP 推送服务（8899）
-    DreamSaver.java          # 屏保（DreamSaver）实现
-    TileGridView.java        # GridView 子类（选中磁贴最上层）
-    MsgStore.java            # 消息队列
-build.ps1                    # 构建脚本（aapt + javac + d8 + apk 打包）
-build-out/AgentScreensaver.apk   # 构建产物
-```
+<div align="center">
 
-## 构建
+| 磁贴式主界面 | 消息列表 + 背景图 |
+|---|---|
+| <img src="docs/main_ui_sm.png" width="100%"> | <img src="docs/dream_multi_sm.png" width="100%"> |
+
+</div>
+
+### 多图轮播
+
+一条消息可携带 `slides` 数组（多张图片），屏保**选中该消息**后自动轮播，每 8s 切换一张。下图是同一消息轮播的三张 2027 元旦贺卡：
+
+<div align="center">
+
+| 中国红剪纸 | 国风水墨 | 现代霓虹 |
+|---|---|---|
+| <img src="docs/ny_s1_readme.png" width="100%"> | <img src="docs/ny_s2_readme.png" width="100%"> | <img src="docs/ny_s3_readme.png" width="100%"> |
+
+</div>
+
+### 主要能力
+
+- **WP8 Metro 风格磁贴界面** — 2 列彩色磁贴，DPAD 十字键导航，浮出 + 投影动画
+- **局域网 HTTP 推送** — 端口 `8899`，`curl` 一行命令推文字 / 颜色 / 图片 / 幻灯片 / 音频
+- **UDP 自动发现** — 每 5s 广播一条 JSON（`type:"agentdream"`），局域网内任意设备自动发现
+- **消息队列（FIFO）** — 默认 30 条，可设 1–200，超出丢最旧；列表纵向显示，自动 / 手动滚动
+- **全屏背景图 / 多图轮播** — `image` 单图背景，`slides` 数组多图轮播（每图可选音频），`images` 批量图
+- **自定义文字颜色** — 每条消息独立 `color`（`#RRGGBB`）
+- **实时天气** — 右下角显示城市 · 天气 · 温度（Open-Meteo，纯 HTTP，10 分钟缓存）
+- **时钟 + 日期 + 电视 IP** — 屏保右下角，日期后显示电视 IP 与扫码 QR
+- **IR 唤醒键** — 设置遥控器唤醒键，仅该键唤醒屏保；未设置时任意键唤醒
+- **开机自启推送服务** — `PushServerService` 开机启动，无需手动拉起
+
+## 快速开始
+
+### 1. 构建 APK
 
 ```powershell
 powershell -File build.ps1
 # 产物：build-out/AgentScreensaver.apk
 ```
 
-## 安装（需 root）
+### 2. 安装（电视需 root）
 
 ```bash
 adb push build-out/AgentScreensaver.apk /data/local/tmp/
@@ -41,22 +60,93 @@ adb shell su -c 'pm install -r /data/local/tmp/AgentScreensaver.apk'
 adb shell am start -n com.agent.screensaver/.MainActivity
 ```
 
-## 推送消息
+### 3. 推送消息
 
 ```bash
-# 推送文本（列表入队）
+# 纯文字（列表入队）
 curl -X POST http://<电视IP>:8899/push -H "Content-Type: application/json" \
   -d '{"text":"你好"}'
+
+# 自定义颜色
+curl -X POST http://<电视IP>:8899/push -H "Content-Type: application/json" \
+  -d '{"text":"橙色提醒","color":"#FF9800"}'
+
+# 带背景图（image 为 base64 PNG/JPEG）
+curl -X POST http://<电视IP>:8899/push -H "Content-Type: application/json" \
+  --data-binary @msg_with_image.json
+
+# 多图轮播（slides 数组）
+curl -X POST http://<电视IP>:8899/push -H "Content-Type: application/json" \
+  --data-binary @slides.json
 
 # 查看状态 / 清空
 curl http://<电视IP>:8899/status
 curl -X POST http://<电视IP>:8899/clear
 ```
 
-## 自动发现
+> 电视 IP 会变（DHCP）：以发现广播返回的 `host` 为准。广播 JSON 每 5s 更新，含 `push` / `status` / `skillUrl`。
 
-监听 UDP `8899`，每 5s 广播一条 JSON（含电视 IP、端口），局域网内任意设备可发现。
+## HTTP 接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/push` | 追加一条消息（`title`/`text`/`image`/`slides`/`images`/`audio`/`color`/`duration`） |
+| POST | `/clear` | 清空整个消息队列 |
+| GET/POST | `/limit` | 查询/设置消息上限（`max=1..200`，默认 30，FIFO 丢最旧） |
+| GET | `/status` | 查询队列大小 / 当前消息 / 唤醒键 / 上限 / 滚动速度 / 城市 |
+| GET | `/skill` | 返回本使用说明（`text/plain; charset=utf-8`，电视上可更新） |
+
+### `/push` 请求体
+
+| 字段 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+| `title` | string | 否 | `"通知"` | 标题（列表模式下仅入队，不单独显示） |
+| `text` | string | 否 | `""` | 主消息文本（支持 `\n` 换行，自动换行） |
+| `image` | string | 否 | `""` | Base64 PNG/JPEG，作为屏保背景图（最后一条带图者生效） |
+| `slides` | array | 否 | `[]` | 多图轮播，每项 `{image,audio}`；选中带图消息触发轮播 |
+| `images` | array | 否 | `[]` | 批量图片（Base64 数组），等效多图轮播 |
+| `audio` | string | 否 | `""` | 背景乐 / 幻灯片音频（Base64） |
+| `color` | string | 否 | `""`（白） | 本条文字颜色（`#RRGGBB`），非法回退白 |
+| `duration` | number | 否 | `0` | 已废弃（列表模式忽略） |
+
+## 目录结构
+
+```
+AgentScreensaver-src/        # Android 源码（java + res + assets）
+  java/com/agent/screensaver/
+    MainActivity.java        # WP8 Metro 磁贴界面
+    PushServerService.java   # HTTP/UDP 推送服务（8899）
+    DreamSaver.java          # 屏保（DreamSaver）实现
+    TileGridView.java        # GridView 子类（选中磁贴最上层）
+    MsgStore.java            # 消息队列
+    Settings.java            # 偏好设置（语言/上限/速度/地点/唤醒键）
+build.ps1                    # 构建脚本（aapt + javac + d8 + apk 打包）
+build-out/AgentScreensaver.apk   # 构建产物
+docs/                        # 截图 / 素材
+```
+
+## 局域网自动发现
+
+`PushServerService` 开 **UDP 8899** 套接字（与 TCP HTTP 8899 并存）：
+
+- 每 5s 广播一条 JSON 到 `255.255.255.255:8899` 与子网定向广播。
+- 收到含 `discover` / `agentdream` 的包 → 单播应答。
+
+```json
+{"type":"agentdream","v":1,"name":"Agent屏保","host":"192.168.1.37","port":8899,
+ "push":"http://192.168.1.37:8899/push","status":"http://192.168.1.37:8899/status",
+ "skillUrl":"http://192.168.1.37:8899/skill",
+ "city":"密云区","queue":2,"scrollSpeed":80,"ts":1798493670687}
+```
+
+监听示例（Windows PowerShell）：
+
+```powershell
+$u = New-Object System.Net.Sockets.UdpClient 8899
+$ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+while ($true) { $b = $u.Receive([ref]$ep); [Text.Encoding]::UTF8.GetString($b) }
+```
 
 ## 许可
 
-[MIT](LICENSE)
+[MIT](https://github.com/the-shop/mitnc) — © 2026 WalkyL
