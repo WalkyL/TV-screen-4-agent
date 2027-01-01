@@ -7,6 +7,7 @@
 
 图例：✅ = 在下述环境里实际装过、跑过（能装、能推、屏保真的显示出来）；⚠️ = 未验证，只是按「Android 4.2+ 且系统保留 DreamService 屏保」推断可用；❌ = 实测失败。
 
+> **这是下载选型的主入口，坐标 = SoC 族 × Android 版本**（不是品牌 / 型号）。普通用户：在本页找到自己的坐标 → 下载同一个通用 APK → 按 [USB_INSTALL.md](USB_INSTALL.md) 用 U 盘安装。背贴型号 → SoC / Android 版本的辅助对照见 [TV_MODELS.md](TV_MODELS.md)。
 > **Agent 要替用户安装 / 取权限**：看 [AGENT_INSTALL.md](AGENT_INSTALL.md)（探测 → root / 无 root 流程 → 权限被拒时怎么办 → 验收清单）。
 > **想知道某台旧电视是什么芯片、什么 Android 版本**：看 **[TV_MODELS.md](TV_MODELS.md)**（品牌 – 型号 – SoC – Android 版本速查，公开资料 / 社区报告汇编，**不是**实测；只有下表 4 个环境是实测过的）。
 

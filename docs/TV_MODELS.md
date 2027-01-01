@@ -3,18 +3,20 @@
 > **这是公开资料 / 社区报告的汇编，不是本仓库的实测结果。**
 > 全表只有 **乐视 X3-40** 一行是本仓库真实装过、跑过的（见 [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md)）；其余行都**没有**在本仓库的 4 个实测环境里验证过，只能当作「这台电视大概是哪一类」的线索。
 > 实测结果、每个 Android 版本能做什么，永远以 [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) 为准。
+>
+> **本表只是辅助查找表**：本项目的坐标是 **SoC 族 × Android 版本**（见 [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md)），这张表只负责把背贴型号翻译成这两个值。普通用户查完坐标后下载通用 APK 走 U 盘安装即可，见 [USB_INSTALL.md](USB_INSTALL.md)。
 
 ## 为什么需要这张表
 
 旧电视（2013–2018）的 SoC 高度集中在 MStar / Amlogic / MediaTek / 海思这几家，**同一个 SoC 经常被多个品牌、多个价位段同时采用**（比如 MStar 6A918 同时出现在乐视、小米、松下、TCL 上）。但同一颗 SoC 不代表同一套固件：Android 小版本、系统「屏保 / Daydream」入口、`service call dreams` 权限、有没有 root，都是厂商 ROM 决定的。
 
-所以用法是：**查表得到「SoC 族 + Android 版本」→ 对照实测表判断像哪一类 → 再用 adb 读电视自己的真实值确认。**
+所以用法是：**查表得到「SoC 族 + Android 版本」→ 对照实测表判断像哪一类 → 用 U 盘装通用 APK（或再用 adb 读电视自己的真实值确认）。**
 
 ## 1. 怎么用（3 步）
 
 1. 按电视背贴的**完整型号**（不是系列名）在下面的表里找一行。同一系列不同尺寸 / 年份可能是不同 SoC（例如小米电视 3S 48 英寸是 MStar 6A908，55 英寸是 Amlogic T968）。
 2. 记下 **SoC 族** 和 **Android 版本**，去 [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) 看同族 / 同版本那一行是怎么实测的。
-3. 用 adb 读出这台电视自己的值（见第 5 节），**以设备输出为准**。表里的「出厂 Android」可能被厂商 OTA 升级过，也可能因地区 / 批次不同。
+3. 普通用户：把通用 APK 拷进 U 盘安装，见 [USB_INSTALL.md](USB_INSTALL.md)；有 adb 时也可以读出这台电视自己的值（见第 5 节），**以设备输出为准**。表里的「出厂 Android」可能被厂商 OTA 升级过，也可能因地区 / 批次不同。
 
 硬性门槛（来自 APK 的 `minSdk`）：**Android 4.2（API 17）以下装不上**。表里 Android 4.1 的机型已标 ❌。Android 4.2+ 只说明「能装」，能不能进屏保、磁贴 1 是否可用、能否免 root，见实测表。
 
