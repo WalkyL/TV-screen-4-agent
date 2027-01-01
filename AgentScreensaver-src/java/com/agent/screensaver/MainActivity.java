@@ -438,26 +438,43 @@ public class MainActivity extends Activity {
                         // Android 5+ 无 root：普通应用没有 WRITE_DREAM_STATE，反射 dream() 被拒（SecurityException），
                         // su 也不可用。此时打开系统「屏保」设置页，让用户把 Agent组合屏保 设为当前屏保
                         // （选中即预览，之后由系统在休眠/空闲时自动启动）。
-                        if (openDreamSettings()) {
-                            Toast(getString(R.string.toast_open_dream_settings));
-                        } else {
-                            Toast(getString(R.string.toast_start_fail));
-                        }
+                        int r = openDreamSettings();
+                        if (r == 1) Toast(getString(R.string.toast_open_dream_settings));
+                        else if (r >= 2) Toast(getString(R.string.toast_open_tv_dream_settings));
+                        else Toast(getString(R.string.toast_start_fail));
                     }
                 });
             }
         }).start();
     }
 
-    /** 打开系统「屏保 / 白日梦」设置页；设备没有该页面时返回 false */
-    private boolean openDreamSettings() {
+    /**
+     * 打开系统「屏保 / 白日梦」设置页。返回值：
+     * 1 = 标准 android.settings.DREAM_SETTINGS 页面（手机 / Android 12 TV / 多数厂商 TV）；
+     * 2 = Android TV 5.x/6.x（AOSP com.android.tv.settings）的「显示」设置页 —— 实测这两代没有
+     *     DREAM_SETTINGS 的 Activity（会 ActivityNotFoundException），屏保在「显示 → Daydream」里；
+     * 3 = 最后的通用系统设置入口；0 = 都打不开。
+     */
+    private int openDreamSettings() {
+        // 1) 标准入口
+        if (tryStartSettings(new Intent("android.settings.DREAM_SETTINGS"))) return 1;
+        // 2) AOSP Android TV 5.x/6.x：屏保（Daydream）在「显示」设置页里
+        Intent tv = new Intent();
+        tv.setComponent(new android.content.ComponentName("com.android.tv.settings",
+                "com.android.tv.settings.device.display.DisplayActivity"));
+        if (tryStartSettings(tv)) return 2;
+        // 3) 通用系统设置（用户自己找「屏保 / Daydream」）
+        if (tryStartSettings(new Intent("android.settings.SETTINGS"))) return 3;
+        return 0;
+    }
+
+    private boolean tryStartSettings(Intent i) {
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            Intent i = new Intent("android.settings.DREAM_SETTINGS");
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
             return true;
         } catch (Throwable t) {
-            Log.w("MainActivity", "open DREAM_SETTINGS failed", t);
+            Log.w("MainActivity", "open settings failed: " + i, t);
             return false;
         }
     }

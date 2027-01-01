@@ -39,7 +39,8 @@
 | 应用数据 | `/data/data/com.agent.screensaver/shared_prefs/settings.xml`、`msg.xml` |
 | 已安装 APK | 路径以 `dumpsys package` 的 `codePath` 为准，形如 `/data/app/com.agent.screensaver-N.apk`（实测 N 在 1、2 之间轮换，**不要写死**） |
 | 网络接口 | TCP 8899 = HTTP 推送（`/push` `/status` `/audio` `/clear` `/limit` `/audio_limit` `/skill`）；UDP 8899 = 发现广播 |
-| 第二台已验证设备 | Android 12 TV 模拟器（AVD `agent_tv_api31`，google_apis x86_64，API 31，1920×1080，**无 root**，无 `su`）；同一个 APK（v1.1）装得上、跑得通，见 §11。真实 Android 12+ 电视尚未实测 |
+| 第二台已验证设备 | Android 12 TV 模拟器（AVD `agent_tv_api31`，google_apis x86_64，API 31，1920×1080，**无 root**，无 `su`）；同一个 APK（v1.2）装得上、跑得通，见 §11。真实 Android 12+ 电视尚未实测 |
+| 第三台已验证设备 | Android TV 模拟器（android-tv x86 系统镜像，1920×1080，**镜像 adbd 默认 root**）：AVD `agent_tv_api22`（Android 5.1.1 / API 22）和 `agent_tv_api23`（Android 6.0 / API 23）；同一个 APK（v1.2）可安装/推送/进屏保/开机自启，但无 root 的 uid 2000 调 `service call dreams 1` 被拒，见 §12。真实 Android 5/6 电视尚未实测 |
 
 ### 1.2 工具与路径
 
@@ -81,7 +82,7 @@ cd D:\workspaces\Retired-TV\tools\screensaver
 pwsh -NoProfile -File build.ps1
 ```
 
-- 期望最后输出 **`BUILD OK`**；产物 `build-out\AgentScreensaver.apk`（v1.1：144353 字节，v1.0 时约 140 KB）。
+- 期望最后输出 **`BUILD OK`**；产物 `build-out\AgentScreensaver.apk`（v1.2：144353 字节，v1.1 同大小，v1.0 时约 140 KB）。
 - 流程：aapt 打包资源 → javac → d8（`--min-api 17`）→ aapt add `classes.dex` → zipalign → apksigner（v1+v2+v3）。
 - **build.ps1 开头会删除整个 `build-out\`**：要保留可回滚的旧 APK，先复制出去：
   ```powershell
@@ -93,7 +94,7 @@ pwsh -NoProfile -File build.ps1
 ```powershell
 & 'D:\Android\Sdk\build-tools\34.0.0\aapt.exe' dump badging build-out\AgentScreensaver.apk |
   Select-String '^package|sdkVersion|targetSdk'
-# 期望：package: name='com.agent.screensaver' versionCode='2' versionName='1.1'
+# 期望：package: name='com.agent.screensaver' versionCode='3' versionName='1.2'
 #       sdkVersion:'17'   targetSdkVersion:'25'
 & 'D:\Android\Sdk\build-tools\34.0.0\apksigner.bat' verify --print-certs build-out\AgentScreensaver.apk
 ```
@@ -108,7 +109,7 @@ pwsh -NoProfile -File build.ps1
 | `aapt add 失败` | 确认 `build-out\dex\classes.dex` 存在 |
 | `apksigner 失败` | keystore 路径 / 密码 |
 
-> `versionCode`/`versionName` 在 `AndroidManifest.xml` 里手写，build.ps1 不自动改；当前为 **2 / 1.1**（v1.0 是 1 / 1.0）。**不能只看版本号判断是否装上了新版**（见 §3.3）。
+> `versionCode`/`versionName` 在 `AndroidManifest.xml` 里手写，build.ps1 不自动改；当前为 **3 / 1.2**（v1.1 是 2 / 1.1，v1.0 是 1 / 1.0）。**不能只看版本号判断是否装上了新版**（见 §3.3）。
 
 ---
 
@@ -155,7 +156,7 @@ $codePath = (($pkg -split "`r?`n") | Select-String 'codePath=' | Select-Object -
 & $adb -s $tv shell "su -c 'ls -l $codePath'"     # 字节数应等于本地 build-out\AgentScreensaver.apk 的 Length
 ```
 
-看 `lastUpdateTime` 是否是刚刚，以及 `codePath` 指向的 APK 字节数是否等于本地 `build-out\AgentScreensaver.apk` 的 `Length`（v1.1 本次构建 144353 字节，v1.0 是 140257）。
+看 `lastUpdateTime` 是否是刚刚，以及 `codePath` 指向的 APK 字节数是否等于本地 `build-out\AgentScreensaver.apk` 的 `Length`（v1.2 本次构建 144353 字节，v1.1 同大小，v1.0 是 140257）。
 
 ### 3.4 重新拉起服务 + 界面
 
@@ -259,7 +260,8 @@ curl.exe -s http://192.168.1.37:8899/status
 ```
 
 - 在屏保运行时 `am start -n com.agent.screensaver/.MainActivity` **不会**把屏保盖掉（屏保窗口在最上层；`mFocusedActivity` 会显示 MainActivity 但屏幕仍是屏保）。要看到设置界面先 `service call dreams 2`。
-- **Android 5+ / 无 root 的新电视**（Android 12 模拟器实测，v1.1）：磁贴 1 反射 `dream()` 抛 `SecurityException`（缺 `WRITE_DREAM_STATE`），`su` 也不存在 → 不再只弹失败提示，而是**打开系统「屏保」设置页**（`android.settings.DREAM_SETTINGS`）并提示「请在弹出的系统屏保设置里选择 Agent组合屏保」。agent 的等价做法：`adb shell settings put secure screensaver_components com.agent.screensaver/.DreamSaver` → `adb shell settings put secure screensaver_enabled 1` → `adb shell service call dreams 1`（**无需 root**，shell uid 2000 就能调）；停止 `adb shell service call dreams 2`。详见 §11。
+- **无 root 的 Android 12 电视**（模拟器实测，v1.1 起）：磁贴 1 反射 `dream()` 抛 `SecurityException`（缺 `WRITE_DREAM_STATE`），`su` 也不存在 → 不再只弹失败提示，而是**打开系统「屏保」设置页**（`android.settings.DREAM_SETTINGS`）并提示「请在弹出的系统屏保设置里选择 Agent组合屏保」。agent 的等价做法：`adb shell settings put secure screensaver_components com.agent.screensaver/.DreamSaver` → `adb shell settings put secure screensaver_enabled 1` → `adb shell service call dreams 1`（**无需 root**，shell uid 2000 就能调）；停止 `adb shell service call dreams 2`。详见 §11。
+- **Android TV 5.x / 6.0**（android-tv x86 模拟器实测，v1.2）：这两代 AOSP TV Settings **没有** `DREAM_SETTINGS` 页面，v1.1 的兜底会 `ActivityNotFoundException`。v1.2 改为：`android.settings.DREAM_SETTINGS` → 失败则 `com.android.tv.settings/.device.display.DisplayActivity`（「显示」页，里面有 Daydream 磁贴）→ 再失败则 `android.settings.SETTINGS`；Toast 为 `toast_open_tv_dream_settings`（「请在系统设置的『显示 → 屏保（Daydream）』里选择 Agent组合屏保」）。**注意**：5.x 上无 root 的 uid 2000 调 `service call dreams 1` 会被拒（`Access denied`），所以只能等系统自己触发或在设置页手动预览；root shell 可正常进屏保。详见 §12。
 
 ---
 
@@ -299,6 +301,8 @@ curl.exe -s http://192.168.1.37:8899/status
 | 输出乱码 / 日志太长 | — | `logcat -c` 清缓冲再复现；`>` 重定向是 UTF-16，用 `-Encoding Unicode` 读 |
 | （新系统）`am startservice` 报 `Permission Denial: ... not exported from uid 10145` | 装的是 v1.0 或更早 | v1.1 起 `PushServerService` 为 `exported="true"`；重装 v1.1 或改用 `am start -n .../.MainActivity`（会顺带拉起服务） |
 | （新系统）`su: Permission denied` / `Cannot run program "su"` | 电视/模拟器没有 `su` | 正常，不用 root：走 §11 的 `adb shell service call dreams 1`；磁贴 1 会自动打开系统屏保设置页 |
+| （Android TV 5/6）磁贴 1 打开的是「显示」页（里面有 Daydream 磁贴），不是独立屏保页 | 这两代 TV Settings 没有 `DREAM_SETTINGS` Activity | 正常（v1.2 行为）：在 Daydream 磁贴里选「Agent组合屏保」即可；Toast 会提示路径。若装的是 v1.1，日志会有 `open DREAM_SETTINGS failed: ActivityNotFoundException`，升级到 v1.2 |
+| （Android 5.1）`adb shell service call dreams 1` 返回 `Parcel(… ffffffff … 'A.c.c.e.'…)` / 屏保没起来 | 无 root（uid 2000）被拒（`Access denied`），与 API 31 不同 | 用 root：`adb shell su -c 'service call dreams 1'`（或 adbd root shell）；无 root 的 5.x 只能等系统自动触发或在系统设置里手动预览。Android 6.0 的非 root 未单独测 |
 | （新系统）logcat `E/PushSrv: setMode ... InvocationTargetException` | 无 root 时反射 `AppOpsManager.setMode` 被拒 | **无害**（底部横幅早已停用，不影响 HTTP/UDP 与屏保）；v1.1 已降为 `I/PushSrv: setMode not allowed (harmless...)` |
 | （新系统）`PushSrv: discover reply -> /10.0.2.15` 刷屏 | 模拟器 NAT 把广播回送给自己 | 无害噪声，真机一般不会这样 |
 | （新系统）开机后 `/status` 无响应 | `adb shell getprop sys.boot_completed` 是否 1；`ps -A \| grep agent` | Android 12 模拟器实测：`BOOT_COMPLETED` 延迟约 1.5 分钟才投递，`BootReceiver` 随后 `Start proc ... for broadcast`，`/status` 恢复 200；稍等再试，不要急着重启/force-stop |
@@ -332,7 +336,7 @@ curl.exe -s http://192.168.1.37:8899/status
 
 ## 10. 其他设备 / 其他 SoC
 
-- 最低要求：Android 4.2+（API 17）、DreamService 框架；**Android 4.x 需要 root（`su`）**，Android 7+ 可免 root（见 §11）。
+- 最低要求：Android 4.2+（API 17）、DreamService 框架；**Android 4.x 需要 root（`su`）**。**免 root 只在 Android 12（API 31）模拟器上实测过**（见 §11）；Android 5.1 实测 uid 2000 调 `service call dreams 1` 被拒，Android 7–11 未测。逐版本对照见 [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md)。
 - 纯 Java、无 native 库，与 ABI 无关；界面密度用 `UiCompat`（短边 ÷ 720）自适应，不依赖固件上报 dpi。
 - 新设备接入：电视开 ADB 调试 → `adb connect <IP>:5555`；默认端口没开就先 USB 连一次 `adb tcpip 5555`。
 - 不同固件的 `dumpsys` 字段可能不同（API 19+ 有变化），以实际输出为准。
@@ -340,9 +344,9 @@ curl.exe -s http://192.168.1.37:8899/status
 
 ---
 
-## 11. 更高安卓版本（Android 7+ / Android 12，免 root）
+## 11. Android 12（免 root，实测于 API 31 模拟器）
 
-> 实测环境：AVD `agent_tv_api31`（google_apis x86_64，Android 12 / API 31，1920×1080 TV 皮肤，**无 root、无 `su`**，adbd 默认 shell uid 2000），APK v1.1（`versionCode 2`，`minSdk 17` / `targetSdk 25`）。**真实 Android 12+ 电视尚未实测**；以下命令是模拟器上跑通的，真机若厂商改了屏保入口或限制 `service call`，以实际输出为准。
+> 实测环境：AVD `agent_tv_api31`（google_apis x86_64，Android 12 / API 31，1920×1080 TV 皮肤，**无 root、无 `su`**，adbd 默认 shell uid 2000），APK v1.2（`versionCode 3`，`minSdk 17` / `targetSdk 25`；v1.1 也在同一环境跑通过）。**真实 Android 12+ 电视尚未实测**；以下命令是模拟器上跑通的，真机若厂商改了屏保入口或限制 `service call`，以实际输出为准。
 
 ### 11.1 安装 / 拉起（不用 su）
 
@@ -377,12 +381,12 @@ curl.exe -s http://127.0.0.1:18899/status                           # {"ok":true
 
 ### 11.3 无 root 时磁贴 1 的行为
 
-- 普通应用在 Android 5+ 没有 `WRITE_DREAM_STATE`：反射 `IDreamManager.dream()` 抛 `SecurityException`，`su` 也不存在（模拟器无 `su` 二进制）→ `MainActivity` 会 `startActivity(new Intent("android.settings.DREAM_SETTINGS"))` 并 Toast「请在弹出的系统屏保设置里选择 Agent组合屏保」。
+- 普通应用在 Android 5+ 没有 `WRITE_DREAM_STATE`：反射 `IDreamManager.dream()` 抛 `SecurityException`，`su` 也不存在（模拟器无 `su` 二进制）→ v1.2 的 `openDreamSettings()` 依次尝试：① `android.settings.DREAM_SETTINGS` → ② `com.android.tv.settings/.device.display.DisplayActivity`（Android TV 5.x/6.x 的「显示」页，里面有 Daydream）→ ③ `android.settings.SETTINGS`；分别 Toast `toast_open_dream_settings` / `toast_open_tv_dream_settings` / `toast_start_fail`。
 - 实测：点磁贴 1 后前台变成 `com.android.settings/.Settings$DreamSettingsActivity`，`dumpsys dreams` 仍为空（没有误启动/误操作）。
 - 有 root 的老电视（Android 4.3）行为不变：反射失败 → `su -c 'service call dreams 1'` 成功（v1.1 增加了对 `su` 退出码的检查，返回非 0 会当失败处理）。
 - 通知：v1.1 起在 Android 8+ 创建通知渠道 `push`（`NotificationChannel` + `Notification.Builder(this, "push")`），`PendingIntent` 在 API 23+ 加 `FLAG_IMMUTABLE`；`dumpsys notification` 可见 `Notification(channel=push ...)`。
 
-### 11.4 Android 12 实测结果（v1.1，2027-01-01）
+### 11.4 Android 12 实测结果（v1.1 首次验证；v1.2 回归于 2027-01-01 同样通过）
 
 | 项目 | 结果 |
 |---|---|
@@ -398,6 +402,8 @@ curl.exe -s http://127.0.0.1:18899/status                           # {"ok":true
 | `adb reboot` 后 | 约 78 s 到 `sys.boot_completed=1`；`BOOT_COMPLETED` 延迟约 1.5 分钟投递，`BootReceiver` 自动 `startService`，`/status` 200、队列保留 |
 | 无 root 时的无害日志 | `I/PushSrv: setMode not allowed (harmless, overlay disabled)`；模拟器 `discover reply -> /10.0.2.15` 刷屏属 NAT 噪声 |
 
+> v1.2 回归（`versionCode 3`）：全新数据分区冷启动后 `adb install -r` Success、`am startservice` → `/status` 200、`POST /push` 200 入队（code 7365）、`service call dreams 1` 进入屏保且截图核对画面、`service call dreams 2` 退出后进程存活、`/status` 200；点磁贴 1（无 root）→ 前台 `com.android.settings/.Settings$DreamSettingsActivity`；`adb reboot` 后 `boot_completed=1`（约 98 s），`/status` 200、队列保留（`BOOT_COMPLETED` 约 1.5 min 后投递，同 v1.1）。
+
 ### 11.5 模拟器（本机）
 
 ```powershell
@@ -406,3 +412,54 @@ curl.exe -s http://127.0.0.1:18899/status                           # {"ok":true
 & $adb -s emulator-5560 shell getprop sys.boot_completed   # 约 80 s 后为 1
 # 关闭：& $adb -s emulator-5560 emu kill
 ```
+
+---
+
+## 12. Android 5.1 / 6.0（android-tv x86 模拟器，v1.2）
+
+> 实测环境：AVD `agent_tv_api22`（Android 5.1.1 / API 22，android-tv x86，1920×1080，端口 5556）与 `agent_tv_api23`（Android 6.0 / API 23，android-tv x86，端口 5558）。两份镜像都是 **userdebug，adbd 默认 root（`adb shell id` = uid 0）**，带 `/system/xbin/su`。**真实 Android 5/6 电视尚未实测**；无 root 真机（尤其是 6.0）的表现未验证。
+
+### 12.1 结论（先看）
+
+| 项目 | Android 5.1.1（API 22） | Android 6.0（API 23） |
+|---|---|---|
+| `adb install -r` | Success（root shell），`versionName=1.2` | 同左 |
+| `am startservice` / `/status` / `POST /push` 中文 | 200，入队 | 200，入队 |
+| `settings put secure screensaver_components …/.DreamSaver` + `screensaver_enabled 1` | 成功 | 成功 |
+| `service call dreams 1`（uid 0） | 成功：`mCurrentDreamName=…DreamSaver`、`mWakefulness=Dreaming`，截图核对画面正常 | 同左 |
+| `service call dreams 2`（退出） | Awake，进程存活，`/status` 200 | 同左 |
+| 开机自启 `BootReceiver` | ✅ 冷启动后 logcat `Start proc ... for broadcast com.agent.screensaver/.BootReceiver`，`/status` 200、队列保留 | ✅ `adb reboot` 后 `sys.boot_completed=1`（约 15 s），同上 |
+| **uid 2000 非 root** `service call dreams 1` | ❌ 被拒：`echo 'service call dreams 1' \| su shell` 返回 `Result: Parcel(00000000 ffffffff 00000059 … 'A.c.c.e.'…)`（Access denied / SecurityException），即**无 root 的 5.x 不能靠这条命令立即进屏保** | 未单独测（只在 root shell 下跑过） |
+| 磁贴 1「立即开始屏保」 | v1.1：反射失败 → `su` 兜底失败（老 AOSP `su` 不支持 `-c`）→ `DREAM_SETTINGS` 不存在 → `ActivityNotFoundException`。**v1.2**：打开 `com.android.tv.settings/.device.display.DisplayActivity`（「显示」页，有 Daydream 磁贴），截图核对中文 Toast 正确 | v1.1 同样 `ActivityNotFoundException`；**v1.2** 打开同一个 DisplayActivity，`logcat` 无 `open settings failed` |
+
+**为什么 v1.1 在 5/6 上磁贴 1 失败**：`com.android.tv.settings` 这两代**没有** `DREAM_SETTINGS` Activity（设置里只有 `…device.display.DisplayActivity` 和 `…device.display.daydream.DaydreamVoiceAction`），所以 v1.1 的 `startActivity(new Intent("android.settings.DREAM_SETTINGS"))` 抛 `ActivityNotFoundException`。v1.2 改为依次尝试 `DREAM_SETTINGS` → `com.android.tv.settings/.device.display.DisplayActivity` → `android.settings.SETTINGS`，对应 Toast `toast_open_tv_dream_settings`。
+
+### 12.2 操作步骤（模拟器，root shell）
+
+```powershell
+$adb = 'D:\Android\Sdk\platform-tools\adb.exe'; $e = 'emulator-5556'   # 6.0 是 emulator-5558
+& $adb -s $e install -r build-out\AgentScreensaver.apk
+& $adb -s $e shell am startservice -n com.agent.screensaver/.PushServerService
+& $adb -s $e forward tcp:18898 tcp:8899        # 6.0 用 18900
+curl.exe -s http://127.0.0.1:18898/status
+curl.exe -s -X POST http://127.0.0.1:18898/push -H "Content-Type: application/json" -d '{"title":"Android 5.1 验证","text":"安卓 5.1 老电视兼容测试","code":"5151"}'
+& $adb -s $e shell "settings put secure screensaver_components com.agent.screensaver/.DreamSaver; settings put secure screensaver_enabled 1"
+& $adb -s $e shell "service call dreams 1"
+& $adb -s $e shell "dumpsys dreams | grep mCurrentDreamName; dumpsys power | grep mWakefulness="
+& $adb -s $e shell screencap -p /data/local/tmp/x.png   # 模拟器 /sdcard 只读，写 /data/local/tmp
+& $adb -s $e pull /data/local/tmp/x.png D:\UserTemp\x.png; & $adb -s $e shell rm /data/local/tmp/x.png
+& $adb -s $e shell "service call dreams 2"
+```
+
+- 5.1 镜像的 `/system/xbin/su` 是旧 AOSP su，**不支持 `-c`**（`su -c …` 会被当成用户名）；`echo 'cmd' | su shell` 可用来降权到 uid 2000 做非 root 测试。
+- 模拟器上 `dumpsys`、`screencap` 不需要 root，但真机（Letv）上 `dumpsys power/dreams/package` 要用 `su -c '…'`。
+- **API 23 首次冷启动**可能停在 `com.android.sdksetup/.DefaultActivity` + KeyguardScrim（黑屏、`sys.boot_completed` 一直为空）。用 `adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME` 拉起 Launcher 后 `boot_completed` 变 1；之后 `adb reboot` 约 15 s 到 1。纯属模拟器镜像问题，与 APK 无关。
+- 验证屏保别用 `uiautomator dump`（模拟器上也会报 `could not get idle state`，因为界面一直在动）——用 `screencap`。
+- 模拟器上发键给 MainActivity：`am start -n com.agent.screensaver/.MainActivity` 等界面出来后 `input keyevent 22`（RIGHT）+ `input keyevent 23`（CENTER）。**第一下 RIGHT 可能被 GridView 拿去拿焦点**，表现为 CENTER 打开了磁贴 0（语言）；此时 `input keyevent 4`（BACK）关掉弹窗，再 RIGHT + CENTER 即可。屏保运行时**不要**发任何键。
+
+### 12.3 本机模拟器与磁盘
+
+- AVD：`agent_tv_api22`（5556，保留）、`agent_tv_api31`（5560，保留）、`agent_tv_api23`（5558，**已删除**：测试完成后删掉了 AVD 与 `system-images\android-23` 腾磁盘）。需要复测 6.0 时先 `sdkmanager "system-images;android-23;android-tv;x86"` 再 `avdmanager create avd`。
+- 启动示例：`& 'D:\Android\Sdk\emulator\emulator.exe' -avd agent_tv_api22 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -port 5556`（后台运行；API 31 同 §11.5）。
+- Android 5.0（API 21）的 android-tv x86 镜像内核 3.4，本机 emulator 37.1.11 要求内核 ≥ 3.10，**起不来 → 未实测**。
+- D 盘空间紧张；测完 kill 模拟器（`adb -s emulator-5556 emu kill`），并清理 `/data/local/tmp` 里的测试截图/APK。

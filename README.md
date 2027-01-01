@@ -15,15 +15,16 @@
 | 系统 | Android 4.3（API 18） |
 | 屏幕 | 1920×1080 @ 240 dpi |
 | 已验证设备 2 | Android 12 TV 模拟器（`google_apis` x86_64，API 31，1920×1080；无 root）— 安装/启动/推送/屏保显示/开机自启均已实测（见下方「Android 12+」） |
+| 已验证设备 3 | Android TV 模拟器（android-tv x86 系统镜像，API 22 = Android 5.1.1、API 23 = Android 6.0；**镜像 adbd 默认 root**，非无 root 真机）— 同一份 v1.2 APK 可安装/推送/进屏保/开机自启；非 root 的 5.1 上 `service call dreams 1` 被拒（`Access denied`） |
 | 通用要求 | Android 4.2+（API 17+，`minSdk 17` / `targetSdk 25`），支持 DreamService 屏保框架；纯 Java、无 native 库，不限 CPU 架构与 SoC |
-| root | **Android 4.x 电视需要 root**（安装走 `su -c 'pm install -r'`、开机自启、触发屏保走 `su`）；**Android 7+ 可免 root**：`adb install -r`、`am startservice`、`service call dreams 1/2` 都能直接工作（Android 12 实测），仅磁贴 1「立即开始屏保」在无 root 时改为打开系统「屏保」设置页（见下） |
+| root | **Android 4.x 电视需要 root**（安装走 `su -c 'pm install -r'`、开机自启、触发屏保走 `su`）；**Android 12 实测可免 root**：`adb install -r`、`am startservice`、`service call dreams 1/2` 都能直接工作（仅 API 31 模拟器实测，Android 7–11 未测）。Android 5.1 实测 uid 2000 调 `service call dreams 1` 会被拒（`Access denied`），所以 5.x 想「立即进屏保」仍需 root；磁贴 1「立即开始屏保」无 root 时打开系统设置页（见下） |
 | 屏幕 / 芯片适配 | 界面密度按「屏幕短边 ÷ 720」统一换算（`UiCompat`），不依赖固件上报的 dpi |
 
-> 其他 Android 电视只要满足「Android 4.2+、支持 DreamService」即可使用（未逐一验证）。Android 12 及以上只在 TV 模拟器上验证过，**未在真实 Android 12+ 电视上实测**；不同厂商固件可能改掉系统「屏保」入口或限制 `service call dreams`，以实际输出为准。
+> 其他 Android 电视只要满足「Android 4.2+、支持 DreamService」即可使用（未逐一验证）。**完整的 SoC – 安卓版本 – APK 支持列表见 [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)**（哪些真测过、哪些只是推断、每个版本能干什么都列了）。Android 5.x / 6.0 / 12 及以上只在 TV 模拟器上验证过，**未在真实电视上实测**；不同厂商固件可能改掉系统「屏保」入口或限制 `service call dreams`，以实际输出为准。
 
 ### Android 12+（免 root）安装与启动
 
-同一个 APK 同时支持老乐视（Android 4.3）和更高版本（`minSdk 17` / `targetSdk 25`，v1.1 起）：
+同一个 APK 同时支持老乐视（Android 4.3）、Android 5/6 和更高版本（`minSdk 17` / `targetSdk 25`，v1.1 起；v1.2 起 Android TV 5.x/6.x 的磁贴 1 兜底也可用）。
 
 ```bash
 adb install -r build-out/AgentScreensaver.apk
@@ -35,7 +36,8 @@ adb shell service call dreams 1      # 立即进入屏保（Android 12 实测 sh
 curl http://<电视IP>:8899/status
 ```
 
-- 无 root 时磁贴 1「立即开始屏保」无法强制启动屏保（普通应用没有 `WRITE_DREAM_STATE`，反射 `dream()` 抛 `SecurityException`，`su` 也不可用）→ 自动打开系统「屏保」设置页并提示选择「Agent组合屏保」；选中即预览，之后由系统自动启动。有 root 的旧电视仍走 `su -c 'service call dreams 1'` 兜底。
+- 无 root 时磁贴 1「立即开始屏保」无法强制启动屏保（普通应用没有 `WRITE_DREAM_STATE`，反射 `dream()` 抛 `SecurityException`，`su` 也不可用）→ 自动打开系统「屏保」设置页并提示选择「Agent组合屏保」；选中即预览，之后由系统自动启动。有 root 的旧电视仍走 `su -c 'service call dreams 1'` 兜底。Android TV 5.x/6.x 的系统设置没有独立的屏保页（v1.1 会 `ActivityNotFoundException`），v1.2 改为打开「显示」设置页（里面有 Daydream 磁贴）并提示「显示 → 屏保（Daydream）」。
+- **Android 5.1 / 6.0 的实测范围**（见 [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)）：只测了 android-tv x86 模拟器（root shell）：可安装、可推送、屏保显示正常、可开机自启；但无 root（uid 2000）的 5.1 上 `service call dreams 1` 被拒（`Access denied`），所以**无 root 的 5/6 电视不能靠这条命令立即进屏保**，只能等系统自己触发或在系统设置里手动预览。Android 6.0 的非 root 未单独测；Android 7–11 未实测。
 - 通知在 Android 8+ 走渠道 `push`；`logcat` 里 `E/PushSrv: setMode ...`（无 root 时反射改 appop 被拒）无害——底部横幅早已停用。
 
 <p align="center">
@@ -96,7 +98,7 @@ powershell -File build.ps1
 
 ### 2. 安装
 
-**Android 7+ / Android 12 电视（免 root，实测于 API 31 模拟器）：**
+**Android 12 电视（免 root，实测于 API 31 模拟器；Android 7–11 未测）：**
 
 ```bash
 adb connect <电视IP>:5555
@@ -121,6 +123,19 @@ curl http://<电视IP>:8899/status      # {"ok":true,"queue":N,...} 即服务正
 ```
 
 > 给自动化 agent 的完整操作手册（构建 → 安装 → 验证 → 按键注入 → 排错 → 误删恢复 → 回滚）见 **[docs/AGENT_RUNBOOK.md](docs/AGENT_RUNBOOK.md)**，安全红线见 **[AGENTS.md](AGENTS.md)**。
+> 选机型 / 对版本：**[docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)**（SoC – 安卓版本 – APK 实测支持列表）。
+
+**Android 5.x / 6.0 电视（实测于 android-tv x86 模拟器，镜像默认 root shell）：**
+
+```bash
+adb install -r build-out/AgentScreensaver.apk
+adb shell am startservice -n com.agent.screensaver/.PushServerService
+adb shell settings put secure screensaver_components com.agent.screensaver/.DreamSaver
+adb shell settings put secure screensaver_enabled 1
+adb shell service call dreams 1     # 需要 root（或像模拟器那样 adbd 就是 root）；无 root 会被拒，见 SUPPORT_MATRIX
+```
+
+无 root 时磁贴 1 会打开系统「显示」设置页（里面有 Daydream）；系统没有 `su` 的 5/6 真机未实测。
 
 ### 3. 推送消息
 

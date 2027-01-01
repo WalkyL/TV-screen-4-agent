@@ -72,6 +72,7 @@
     <string name="toast_started">✅ Protector iniciado (aparecerá en breve)</string>
     <string name="toast_start_fail">⚠️ No se pudo forzar el inicio del protector\nEspere al inicio automático o pulse la tecla de activación</string>
     <string name="toast_open_dream_settings">Elija Agent Protector de pantalla en los ajustes del sistema</string>
+    <string name="toast_open_tv_dream_settings">Elija Agent Protector de pantalla en Ajustes → Pantalla → Salvapantallas</string>
 
     <string name="help_title">Estado / ayuda</string>
     <string name="help_pkg">Paquete: %1$s</string>
