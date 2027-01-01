@@ -10,7 +10,7 @@
 | [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md) | **替用户安装 / 取权限**：探测设备 → root / 无 root 流程 → ADB 未授权、SuperSU 弹窗、无 su、写设置被拒时怎么办 → 验收清单。**安装/更新先看这份** |
 | [docs/AGENT_RUNBOOK.md](docs/AGENT_RUNBOOK.md) | **构建 → 安装 → 验证 → 排错** 全流程，agent 自助安装/调试照这份做 |
 | [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) | SoC – 安卓版本 – APK 支持列表：哪些真测过、哪些只是推断、每个版本能干什么 |
-| [docs/USB_INSTALL.md](docs/USB_INSTALL.md) | 普通用户 U 盘安装：先确认 SoC / Android 版本坐标 → 下载通用 APK → 电视上安装并设为屏保（**U 盘安装路径未在真机逐台验证**） |
+| [docs/USB_INSTALL.md](docs/USB_INSTALL.md) | U 盘安装（本项目最早的安装方式，乐视 X3-40 就是这样装的）：先确认 SoC / Android 版本坐标 → 下载通用 APK → 电视上安装并设为屏保（其他机型未逐台验证） |
 | [docs/TV_MODELS.md](docs/TV_MODELS.md) | 品牌 – 型号 – SoC – Android 版本速查（公开资料 / 社区报告汇编，**不是实测**）：用户报出电视型号时先查这里判断大概属于哪一类 |
 | [AgentScreensaver-src/assets/skill.md](AgentScreensaver-src/assets/skill.md) | 推送 API 的完整说明（电视上 `GET /skill` 返回同一份） |
 

@@ -10,18 +10,18 @@
 
 **[下载 v1.2 AgentScreensaver.apk](https://github.com/WalkyL/TV-screen-4-agent/releases/download/v1.2/AgentScreensaver.apk)**（144353 字节，SHA-256 `CDA8D478858D1E76E89B51860CBE86CFBF5E4D84BC1F4557292431629E6A870B`）
 
-| 坐标（SoC 族 × Android） | 常见代表（详见 [TV_MODELS.md](docs/TV_MODELS.md)） | 实测状态 |
+| 坐标（SoC 族 × Android） | 常见代表（详见 [TV_MODELS.md](docs/TV_MODELS.md)） | 验证情况 |
 |---|---|---|
 | **MStar（晨星）Napoli · Android 4.3** | 乐视 X3-40 | ✅ 真机实测（需 root） |
-| MStar 6A908 / 6A918 / 6A928 / 6A938 · Android 4.2–6.0 | 乐视超3 / 超4、小米电视2 / 3、TCL X1 等 | ⚠️ 未实测 |
-| Amlogic（S905X / T962 / T968 / T920）· Android 5.x–9 | 小米电视4A / 4、雷鸟 r34a0 等 | ⚠️ 未实测 |
-| MediaTek（MT5890 / 5891 / 5893 / 5895）· Android 5.0–12 | 索尼、飞利浦、长虹 | ⚠️ 未实测 |
-| HiSilicon（Hi3751V500 / 551 / 600 / 620）· Android 4.4–7.0 | 海信、创维、夏普 | ⚠️ 未实测 |
-| 其他 SoC（瑞芯微、全志、高通等）· Android 4.2+ | — | ⚠️ 未实测 |
+| MStar 6A908 / 6A918 / 6A928 / 6A938 · Android 4.2–6.0 | 乐视超3 / 超4、小米电视2 / 3、TCL X1 等 | 按 Android 版本通用 · 未逐台验证 |
+| Amlogic（S905X / T962 / T968 / T920）· Android 5.x–9 | 小米电视4A / 4、雷鸟 r34a0 等 | 按 Android 版本通用 · 未逐台验证 |
+| MediaTek（MT5890 / 5891 / 5893 / 5895）· Android 5.0–12 | 索尼、飞利浦、长虹 | 按 Android 版本通用 · 未逐台验证 |
+| HiSilicon（Hi3751V500 / 551 / 600 / 620）· Android 4.4–7.0 | 海信、创维、夏普 | 按 Android 版本通用 · 未逐台验证 |
+| 其他 SoC（瑞芯微、全志、高通等）· Android 4.2+ | — | 按 Android 版本通用 · 未逐台验证 |
 
-> 另：Android 5.1.1 / 6.0 / 12 在 x86 TV 模拟器上实测通过（5.1 / 6.0 为 root shell，12 免 root）。纯 Java 无 native 库，这些验证与 SoC 无关，但**不能等同于任何具体真机**；每个 Android 版本能做什么见 [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)。
+> Android 5.1.1 / 6.0 / 12 另在 x86 TV 模拟器上实测通过（5.1 / 6.0 为 root shell，12 免 root）；纯 Java 无 native 库，验证与 SoC 无关。**「未逐台验证」不等于不支持**——APK 按 Android 版本和 DreamService 框架工作，不按 SoC 分包。代码开源，个别型号遇到固件差异时，有 Agent 的用户可以读源码自己适配（见 [docs/AGENT_RUNBOOK.md](docs/AGENT_RUNBOOK.md) / [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md)），也欢迎把适配 PR 回来。
 
-**普通用户（不用 Agent）**：把 APK 拷进 U 盘 → 插电视 → 用电视文件管理器安装 → 系统设置里选「Agent组合屏保」。查 SoC / Android 版本的步骤、U 盘安装细节见 **[docs/USB_INSTALL.md](docs/USB_INSTALL.md)**。
+**U 盘安装（这个项目最早的安装方式，乐视 X3-40 就是这么装的）**：把 APK 拷进 U 盘 → 插电视 → 用电视文件管理器安装 → 系统设置里选「Agent组合屏保」。查 SoC / Android 版本的步骤、U 盘安装细节见 **[docs/USB_INSTALL.md](docs/USB_INSTALL.md)**。
 
 > **给 Agent**（坐标表覆盖不到时再走这条）：要替用户安装 / 更新，看 **[docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md)**——探测设备 → 选 root / 无 root 流程 → 权限被拒（ADB 未授权、SuperSU 弹窗、无 su、写设置被拒）时怎么办 → 验收清单。全流程排错见 [docs/AGENT_RUNBOOK.md](docs/AGENT_RUNBOOK.md)。
 

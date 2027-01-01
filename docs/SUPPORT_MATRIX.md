@@ -5,7 +5,7 @@
 **只有一个通用 APK。** 纯 Java、无 native 库、`minSdk 17`（Android 4.2）/ `targetSdk 25`，不按 SoC 或 CPU 架构分包：
 **[下载 v1.2 AgentScreensaver.apk](https://github.com/WalkyL/TV-screen-4-agent/releases/download/v1.2/AgentScreensaver.apk)**
 
-图例：✅ = 在下述环境里实际装过、跑过（能装、能推、屏保真的显示出来）；⚠️ = 未验证，只是按「Android 4.2+ 且系统保留 DreamService 屏保」推断可用；❌ = 实测失败。
+图例：✅ = 在下述环境里实际装过、跑过（能装、能推、屏保真的显示出来）；⚠️ = 未逐台验证，按「Android 4.2+ 且系统保留 DreamService 屏保」推断可用（**不是不支持**）；❌ = 实测失败。
 
 > **这是下载选型的主入口，坐标 = SoC 族 × Android 版本**（不是品牌 / 型号）。普通用户：在本页找到自己的坐标 → 下载同一个通用 APK → 按 [USB_INSTALL.md](USB_INSTALL.md) 用 U 盘安装。背贴型号 → SoC / Android 版本的辅助对照见 [TV_MODELS.md](TV_MODELS.md)。
 > **Agent 要替用户安装 / 取权限**：看 [AGENT_INSTALL.md](AGENT_INSTALL.md)（探测 → root / 无 root 流程 → 权限被拒时怎么办 → 验收清单）。
@@ -50,7 +50,7 @@
 | Android TV 5.1.1 / 6.0（AOSP `com.android.tv.settings`） | `com.android.tv.settings/.device.display.DisplayActivity`（「显示」设置页，里面有 **Daydream** 磁贴） | 这两代 TV Settings **没有** `DREAM_SETTINGS` 页面，v1.1 会 `ActivityNotFoundException` 并只弹失败提示；**v1.2 修复**：自动打开「显示」页并 Toast 提示「显示 → 屏保（Daydream）」✅ |
 | 其他固件 | 兜底打开 `android.settings.SETTINGS` | 用户自行找到屏保 / Daydream 入口 |
 
-## 未验证的 SoC（同一个 APK，理论兼容，未实测）
+## 未逐台验证的 SoC（同一个 APK，按 Android 版本支持）
 
 | SoC 家族 | 状态 | 说明 |
 |---|---|---|
@@ -62,7 +62,7 @@
 | 全志 Allwinner | ⚠️ 未验证 | 同上 |
 | 高通 Qualcomm / 三星 Samsung / 各品牌自研或定制主板 | ⚠️ 未验证 | 同上 |
 
-不验证的原因很简单：手里只有 Letv X3-40 一台真机，以及 x86 模拟器。**只要电视是 Android 4.2+ 且系统没删掉屏保（Daydream / Screensaver）框架，这个 APK 就能装；** 但「能不能立即进屏保」取决于该机型是否有 root（见上表），不同厂商固件也可能改掉屏保设置入口或限制 `service call dreams`，以实际输出为准。
+不逐台验证的原因：手里只有 Letv X3-40 一台真机和 x86 模拟器，而这是一个**软件项目，不是电视厂商的兼容性认证**——同一份纯 Java 代码按 Android 版本和 DreamService 框架工作，不依赖 SoC。**只要电视是 Android 4.2+ 且系统没删掉屏保（Daydream / Screensaver）框架，这个 APK 就能装；** 但「能不能立即进屏保」取决于该机型是否有 root（见上表），不同厂商固件也可能改掉屏保设置入口或限制 `service call dreams`，以实际输出为准。遇到个别型号的固件差异，有 Agent 的用户可以直接读源码适配（[AGENT_RUNBOOK.md](AGENT_RUNBOOK.md) / [AGENT_INSTALL.md](AGENT_INSTALL.md)），适配结果欢迎 PR 回来。
 
 具体到「品牌 – 型号 – SoC – Android 版本」的常见旧电视清单（乐视、小米、TCL、海信、创维、长虹、康佳、飞利浦、索尼、夏普、松下等约 50 款），见 **[TV_MODELS.md](TV_MODELS.md)**。那张表是公开资料 / 社区报告汇编，用来判断「这台电视大概是哪一类」；**任何一行都不代表本仓库实测过**。
 
