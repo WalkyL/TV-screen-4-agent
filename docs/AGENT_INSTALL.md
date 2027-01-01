@@ -3,7 +3,7 @@
 **目标**：让一个没有人工干预的 agent 替用户把 AgentScreensaver 装到 Android 电视上，并在条件不满足时（没授权、没 root、找不到设置页）知道该做什么、该让用户做什么、以及什么不能做。
 
 - 适用：APK **v1.2 及以后**（`versionCode ≥ 3`）。下载：<https://github.com/WalkyL/TV-screen-4-agent/releases/download/v1.2/AgentScreensaver.apk>
-- 配套：全流程与排错 [AGENT_RUNBOOK.md](AGENT_RUNBOOK.md) · 机型/版本实测对照 [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) · 安全红线 [../AGENTS.md](../AGENTS.md)
+- 配套：全流程与排错 [AGENT_RUNBOOK.md](AGENT_RUNBOOK.md) · 机型/版本实测对照 [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) · 按型号查 SoC / Android 版本 [TV_MODELS.md](TV_MODELS.md)（公开资料汇编，非实测） · 安全红线 [../AGENTS.md](../AGENTS.md)
 - 所有命令在 Windows PowerShell 下，`$adb = 'D:\Android\Sdk\platform-tools\adb.exe'`，`$tv = '<电视IP>:5555'`。先 `& $adb connect $tv`。
 
 ---

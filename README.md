@@ -4,7 +4,7 @@
 
 通过局域网 HTTP 推送文字 / 图片 / 幻灯片消息，屏保上以列表或全屏背景图展示，附带实时时钟、天气与扫码连接 QR。适合作为家庭信息屏、节日贺卡、公告板或 Agent 消息出口。
 
-> **给 Agent**：要替用户安装 / 更新，直接看 **[docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md)**——探测设备 → 选 root / 无 root 流程 → 权限被拒（ADB 未授权、SuperSU 弹窗、无 su、写设置被拒）时怎么办 → 验收清单。全流程排错见 [docs/AGENT_RUNBOOK.md](docs/AGENT_RUNBOOK.md)，机型/版本实测见 [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)。
+> **给 Agent**：要替用户安装 / 更新，直接看 **[docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md)**——探测设备 → 选 root / 无 root 流程 → 权限被拒（ADB 未授权、SuperSU 弹窗、无 su、写设置被拒）时怎么办 → 验收清单。全流程排错见 [docs/AGENT_RUNBOOK.md](docs/AGENT_RUNBOOK.md)，机型/版本实测见 [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)，常见旧电视的「品牌 – 型号 – SoC – Android 版本」速查见 [docs/TV_MODELS.md](docs/TV_MODELS.md)（公开资料汇编，非实测）。
 
 ## 支持的硬件
 
@@ -22,7 +22,7 @@
 | root | **Android 4.x 电视需要 root**（安装走 `su -c 'pm install -r'`、开机自启、触发屏保走 `su`）；**Android 12 实测可免 root**：`adb install -r`、`am startservice`、`service call dreams 1/2` 都能直接工作（仅 API 31 模拟器实测，Android 7–11 未测）。Android 5.1 实测 uid 2000 调 `service call dreams 1` 会被拒（`Access denied`），所以 5.x 想「立即进屏保」仍需 root；磁贴 1「立即开始屏保」无 root 时打开系统设置页（见下） |
 | 屏幕 / 芯片适配 | 界面密度按「屏幕短边 ÷ 720」统一换算（`UiCompat`），不依赖固件上报的 dpi |
 
-> 其他 Android 电视只要满足「Android 4.2+、支持 DreamService」即可使用（未逐一验证）。**完整的 SoC – 安卓版本 – APK 支持列表见 [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)**（哪些真测过、哪些只是推断、每个版本能干什么都列了）。Android 5.x / 6.0 / 12 及以上只在 TV 模拟器上验证过，**未在真实电视上实测**；不同厂商固件可能改掉系统「屏保」入口或限制 `service call dreams`，以实际输出为准。
+> 其他 Android 电视只要满足「Android 4.2+、支持 DreamService」即可使用（未逐一验证）。**完整的 SoC – 安卓版本 – APK 支持列表见 [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)**（哪些真测过、哪些只是推断、每个版本能干什么都列了）。想按型号查「这台旧电视是什么 SoC、出厂 Android 几」：**[docs/TV_MODELS.md](docs/TV_MODELS.md)**（乐视、小米、TCL、海信、创维、长虹、康佳、飞利浦、索尼、夏普、松下等约 50 款，公开资料 / 社区报告汇编，**不是实测**）。Android 5.x / 6.0 / 12 及以上只在 TV 模拟器上验证过，**未在真实电视上实测**；不同厂商固件可能改掉系统「屏保」入口或限制 `service call dreams`，以实际输出为准。
 
 ### Android 12+（免 root）安装与启动
 
@@ -125,7 +125,7 @@ curl http://<电视IP>:8899/status      # {"ok":true,"queue":N,...} 即服务正
 ```
 
 > 给自动化 agent 的完整操作手册（构建 → 安装 → 验证 → 按键注入 → 排错 → 误删恢复 → 回滚）见 **[docs/AGENT_RUNBOOK.md](docs/AGENT_RUNBOOK.md)**，安全红线见 **[AGENTS.md](AGENTS.md)**。
-> 选机型 / 对版本：**[docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)**（SoC – 安卓版本 – APK 实测支持列表）。
+> 选机型 / 对版本：**[docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)**（SoC – 安卓版本 – APK 实测支持列表）；按型号查芯片和 Android 版本：**[docs/TV_MODELS.md](docs/TV_MODELS.md)**（公开资料汇编，非实测）。
 
 **Android 5.x / 6.0 电视（实测于 android-tv x86 模拟器，镜像默认 root shell）：**
 
