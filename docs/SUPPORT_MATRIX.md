@@ -7,6 +7,8 @@
 
 图例：✅ = 在下述环境里实际装过、跑过（能装、能推、屏保真的显示出来）；⚠️ = 未验证，只是按「Android 4.2+ 且系统保留 DreamService 屏保」推断可用；❌ = 实测失败。
 
+> **Agent 要替用户安装 / 取权限**：看 [AGENT_INSTALL.md](AGENT_INSTALL.md)（探测 → root / 无 root 流程 → 权限被拒时怎么办 → 验收清单）。
+
 ## 已实测的组合
 
 | SoC / 平台 | 设备 | Android（API） | ABI | root | APK | 状态 | 实测内容与备注 |

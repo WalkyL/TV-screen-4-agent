@@ -4,6 +4,8 @@
 
 通过局域网 HTTP 推送文字 / 图片 / 幻灯片消息，屏保上以列表或全屏背景图展示，附带实时时钟、天气与扫码连接 QR。适合作为家庭信息屏、节日贺卡、公告板或 Agent 消息出口。
 
+> **给 Agent**：要替用户安装 / 更新，直接看 **[docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md)**——探测设备 → 选 root / 无 root 流程 → 权限被拒（ADB 未授权、SuperSU 弹窗、无 su、写设置被拒）时怎么办 → 验收清单。全流程排错见 [docs/AGENT_RUNBOOK.md](docs/AGENT_RUNBOOK.md)，机型/版本实测见 [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)。
+
 ## 支持的硬件
 
 | 项目 | 说明 |

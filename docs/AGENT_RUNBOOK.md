@@ -3,7 +3,9 @@
 > 读者：没有人工在场、只有本仓库 + 一台 Android 电视（能 ADB 连上）的 agent。
 > 本手册的命令都已在 **Letv X3-40 / Android 4.3（API 18，有 root）** 上实测；**Android 12（API 31）TV 模拟器（无 root）** 也已实测一条免 root 路径，见 §11。其他设备/固件以实际输出为准。
 >
-> **先判断电视是哪一代**：`adb shell getprop ro.build.version.sdk` → `18` 左右的老电视走 §3–§6（全走 `su`）；`≥ 26`（如 Android 12 = 31）走 §11（免 root）。
+> **先判断电视是哪一代**：`adb shell getprop ro.build.version.sdk` → `18` 左右的老电视走 §3–§6（全走 `su`）；`≥ 26`（如 Android 12 = 31）走 §11（免 root）；`22/23`（Android 5.1 / 6.0，android-tv x86 模拟器）见 §12。
+>
+> **替用户安装 / 权限被拒（ADB 未授权、SuperSU 弹窗、无 su、写设置被拒）怎么办**：先看 [AGENT_INSTALL.md](AGENT_INSTALL.md)——里面有探测表、root / 无 root 两条流程、取权限的分支和验收清单。
 
 ---
 

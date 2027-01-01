@@ -7,6 +7,7 @@
 | 文档 | 内容 |
 |---|---|
 | [README.md](README.md) | 功能、HTTP 接口、`/push` 字段、硬件支持 |
+| [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md) | **替用户安装 / 取权限**：探测设备 → root / 无 root 流程 → ADB 未授权、SuperSU 弹窗、无 su、写设置被拒时怎么办 → 验收清单。**安装/更新先看这份** |
 | [docs/AGENT_RUNBOOK.md](docs/AGENT_RUNBOOK.md) | **构建 → 安装 → 验证 → 排错** 全流程，agent 自助安装/调试照这份做 |
 | [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) | SoC – 安卓版本 – APK 支持列表：哪些真测过、哪些只是推断、每个版本能干什么 |
 | [AgentScreensaver-src/assets/skill.md](AgentScreensaver-src/assets/skill.md) | 推送 API 的完整说明（电视上 `GET /skill` 返回同一份） |
@@ -19,6 +20,7 @@
 4. **老乐视（Android 4.3）安装更新**用 `su -c 'pm install -r …'`；**不要用 `adb install -r`**（在这台电视上会 `Killed`，不更新）。**Android 12 新电视**可直接 `adb install -r`（实测成功，见 [docs/AGENT_RUNBOOK.md](docs/AGENT_RUNBOOK.md) §11）；Android TV 5.1/6.0 模拟器（镜像 adbd 默认 root）也可直接 `adb install -r`（§12）。真机 Android 5/6/7–11 未实测。
 5. 不要在这台乐视上 `uiautomator dump`（会踢掉 adb 连接；模拟器上可以用）；不要代用户发布任何内容到社交平台。
 6. 操作前先备份 `shared_prefs`；操作后把电视恢复成原状态（屏保在跑就让它继续跑）并如实汇报做了什么、验证了什么。
+7. **取权限的红线**：不利用漏洞、不刷机、不静默装 root 工具、不绕过电视上的授权弹窗。有 `su` 时先 `su -c id`；被拒就让用户在电视上点「允许」后再试；没 root 就按 [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md) §2.3 如实告知用户无 root 的能力边界（能装能推能显示，但 5.x 无 root 不能 `service call dreams 1` 立即进屏保）。root 只能由设备所有者自己确认。
 
 ## 最快路径（PowerShell）
 
